@@ -16,14 +16,14 @@ function family(id: number, members = 4, income = 20000): FamilyInput {
   };
 }
 
-function addPackageStock(desk: ReturnType<typeof createRationDesk>, packageAmounts = smallPackage, multiplier = 1, shortItem?: Item) {
+function addPackageStock(desk: ReturnType<typeof createRationDesk>, packageAmounts: Record<Item, number> = smallPackage, multiplier = 1, shortItem?: Item) {
   for (const item of items) {
     const amount = packageAmounts[item] * multiplier - (item === shortItem ? 1 : 0);
     if (amount > 0) desk.addStock(item, amount);
   }
 }
 
-function readyDesk(members = 4, income = 20000, packageAmounts = smallPackage, multiplier = 1, shortItem?: Item) {
+function readyDesk(members = 4, income = 20000, packageAmounts: Record<Item, number> = smallPackage, multiplier = 1, shortItem?: Item) {
   const desk = createRationDesk();
   const registeredFamily = family(1, members, income);
   desk.registerFamily(registeredFamily);

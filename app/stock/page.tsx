@@ -63,6 +63,7 @@ export default function StockPage() {
         <nav className="topbar-nav" aria-label="Main navigation">
           <a className="nav-link" href="/">Families</a>
           <a className="nav-link nav-link-active" href="/stock">Stock</a>
+          <a className="nav-link" href="/distribution">Distribution</a>
         </nav>
       </header>
 
