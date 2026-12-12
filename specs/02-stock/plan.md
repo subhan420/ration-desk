@@ -3,7 +3,7 @@
 - Spec: specs/02-stock/spec.md
 
 ## 1. Approach
-Extend each desk's existing private state with on-hand stock and cumulative received totals for all five items, preserving both when desk data is serialized and restored. Validate item names and positive whole quantities before mutation. Show current quantities, units, the two client-defined package guides, and warnings when an item's on-hand stock is strictly below 10% of its own cumulative received amount.
+Extend each desk's existing private state with on-hand stock and cumulative received totals for all five items, preserving both when desk data is serialized and restored. Validate item names and positive whole quantities before mutation. Show current quantities, units, the two client-defined package guides, and a warning whenever any item's on-hand stock is below 50 in its own unit.
 
 ## 2. Files
 | File | New or changed | What it does |
@@ -30,14 +30,14 @@ The serialized desk data extends the existing family data with stock quantities.
 |---|---|---|---|
 | `addStock` | Item name and quantity | Success or clear failure | R11, R12, R15 |
 | `getStock` | None | Quantity for every item | R11, R15 |
-| `getLowStockItems` | None | Items below 10% of their own cumulative received total | R14 |
+| `getLowStockItems` | None | Every item with on-hand quantity below 50 | R14 |
 | `createRationDesk` | Optional saved data | Desk instance with restored families and stock | R11, R15 |
 
 ## 5. Screens
 - Add stock form with one of the five items and a positive whole quantity.
 - Inventory table shows every item, its unit, and current amount.
 - Package guide shows Small and Large contents and their family-size ranges.
-- Warning area names every item below its own cumulative received threshold; exactly 10% does not trigger.
+- Warning appears if at least one item is below 50 and names all such items; exactly 50 does not trigger for that item.
 - Navigation links connect Families and Stock.
 
 ## 6. Test plan
@@ -46,7 +46,7 @@ The serialized desk data extends the existing family data with stock quantities.
 | Initialization and unknown item refusal | R11-a, R11-b | `tests/02-stock.test.ts` |
 | Positive additions and invalid quantities | R12-a, R12-b | `tests/02-stock.test.ts` |
 | Package guide boundary/contents check | R13-a, R13-b | UI check (package data is displayed by the page) |
-| Threshold and exact-level warning tests | R14-a | `tests/02-stock.test.ts`, after client answer |
+| Fixed threshold, exact boundary, and any-item warning checks | R14-a/b/c/d | `tests/02-stock.test.ts` |
 | Nonnegative and restored stock | R15-a | `tests/02-stock.test.ts` |
 
 ## 7. Risks

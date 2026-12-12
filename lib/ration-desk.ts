@@ -53,6 +53,27 @@ export type RationDesk = {
   getData(): DeskData;
 };
 
+type RationRecord = {
+  cnic: string;
+  date: string;
+  slip: string;
+  package: Record<Item, number>;
+};
+
+function dateToUtcDay(date: string): number | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) return undefined;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const timestamp = Date.UTC(year, month - 1, day);
+  const parsed = new Date(timestamp);
+  if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== day) {
+    return undefined;
+  }
+  return Math.floor(timestamp / 86_400_000);
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
   const match = /^(\d{5})-(\d{7})-(\d)$/.exec(cnic);
@@ -64,7 +85,13 @@ export function maskCnic(cnic: string): string {
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
-  type DeskState = { families: Family[]; stock: Record<Item, number>; totalReceived: Record<Item, number> };
+  type DeskState = {
+    families: Family[];
+    stock: Record<Item, number>;
+    totalReceived: Record<Item, number>;
+    rations: RationRecord[];
+    lastSlipNumber: number;
+  };
 
   const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value);
@@ -104,7 +131,34 @@ export function createRationDesk(saved?: DeskData): RationDesk {
         return [item, Math.max(validReceived, initialStock[item])];
       })) as Record<Item, number>
     : { ...initialStock };
-  const state: DeskState = { families: initialFamilies, stock: initialStock, totalReceived: initialReceived };
+  const isRation = (value: unknown): value is RationRecord => {
+    if (!isRecord(value) || !isRecord(value.package)) return false;
+    const packageAmounts = value.package;
+    return (
+      typeof value.cnic === "string" &&
+      typeof value.date === "string" &&
+      dateToUtcDay(value.date) !== undefined &&
+      typeof value.slip === "string" &&
+      ITEMS.every((item) => typeof packageAmounts[item] === "number" && Number.isInteger(packageAmounts[item]) && packageAmounts[item] >= 0)
+    );
+  };
+  const savedRations = isRecord(saved) && Array.isArray(saved.rations) && saved.rations.every(isRation)
+    ? saved.rations.map((ration) => ({ ...ration, package: { ...ration.package } }))
+    : [];
+  const savedSlipNumber = isRecord(saved) && typeof saved.lastSlipNumber === "number" && Number.isSafeInteger(saved.lastSlipNumber) && saved.lastSlipNumber >= 0
+    ? saved.lastSlipNumber
+    : 0;
+  const recordedSlipNumber = savedRations.reduce((highest, ration) => {
+    const match = /^RD-\d{6}-(\d+)$/.exec(ration.slip);
+    return match ? Math.max(highest, Number(match[1])) : highest;
+  }, 0);
+  const state: DeskState = {
+    families: initialFamilies,
+    stock: initialStock,
+    totalReceived: initialReceived,
+    rations: savedRations,
+    lastSlipNumber: Math.max(savedSlipNumber, recordedSlipNumber),
+  };
 
   const failure = (error: string): Fail => ({ ok: false, error });
   const notBuilt = (): never => {
@@ -164,13 +218,47 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getLowStockItems() {
-      return ITEMS.filter((item) =>
-        state.totalReceived[item] > 0 && state.stock[item] < state.totalReceived[item] * 0.1,
-      );
+      return ITEMS.filter((item) => state.stock[item] < 50);
     },
 
-    distribute() {
-      return notBuilt();
+    distribute(cnic, date) {
+      const requestedDay = dateToUtcDay(date);
+      if (requestedDay === undefined) return failure("Enter a valid date in YYYY-MM-DD format.");
+
+      const family = state.families.find((entry) => entry.cnic === cnic);
+      if (!family) return failure("This family is not registered.");
+      if (family.status !== "eligible") {
+        return failure(`This family is not eligible to receive ration (${family.status.replace("_", " ")}).`);
+      }
+
+      const previousRation = state.rations
+        .filter((ration) => ration.cnic === cnic)
+        .reduce<RationRecord | undefined>((latest, ration) => {
+          if (!latest) return ration;
+          return (dateToUtcDay(ration.date) ?? 0) > (dateToUtcDay(latest.date) ?? 0) ? ration : latest;
+        }, undefined);
+      if (previousRation) {
+        const previousDay = dateToUtcDay(previousRation.date) ?? requestedDay;
+        if (requestedDay - previousDay <= 30) {
+          return failure("This family has already received ration. Wait 30 full days before the next distribution.");
+        }
+      }
+
+      const rationPackage: Record<Item, number> = family.members <= 4
+        ? { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 }
+        : { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 };
+      const shortage = ITEMS.filter((item) => state.stock[item] < rationPackage[item]);
+      if (shortage.length > 0) {
+        return failure(`Not enough stock for: ${shortage.join(", ")}.`);
+      }
+
+      const nextSlipNumber = state.lastSlipNumber + 1;
+      const yearMonth = date.slice(0, 7).replace("-", "");
+      const slip = `RD-${yearMonth}-${String(nextSlipNumber).padStart(4, "0")}`;
+      for (const item of ITEMS) state.stock[item] -= rationPackage[item];
+      state.rations.push({ cnic, date, slip, package: { ...rationPackage } });
+      state.lastSlipNumber = nextSlipNumber;
+      return { ok: true, slip, package: rationPackage };
     },
 
     getMonthlyReport() {
@@ -182,6 +270,8 @@ export function createRationDesk(saved?: DeskData): RationDesk {
         families: state.families.map((family) => ({ ...family })),
         stock: { ...state.stock },
         totalReceived: { ...state.totalReceived },
+        rations: state.rations.map((ration) => ({ ...ration, package: { ...ration.package } })),
+        lastSlipNumber: state.lastSlipNumber,
       };
     },
   };
