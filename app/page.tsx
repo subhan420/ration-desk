@@ -82,7 +82,10 @@ export default function Home() {
           <span className="brand-mark" aria-hidden="true">R</span>
           <span>Ration Desk</span>
         </a>
-        <span className="topbar-label">Community support · Karachi</span>
+        <nav className="topbar-nav" aria-label="Main navigation">
+          <a className="nav-link nav-link-active" href="/">Families</a>
+          <a className="nav-link" href="/stock">Stock</a>
+        </nav>
       </header>
 
       <section className="intro" id="home">

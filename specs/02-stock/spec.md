@@ -1,7 +1,7 @@
 # Spec: Stock
 
 - Feature: 02 Stock
-- Status: Draft (R14 client answer pending)
+- Status: Checked
 
 ## 1. Goal
 Volunteers need an accurate view of the five ration items, the amounts available, and the package contents used during distribution. This helps the desk keep stock records and notice shortages in time.
@@ -20,7 +20,7 @@ Volunteers need an accurate view of the five ration items, the amounts available
 ## 4. Acceptance criteria
 - R11-a: Given a new desk, when stock is viewed, then flour, rice, sugar, oil, and daal are each present with quantity 0 and their correct unit.
 - R11-b: Given an item outside the five-item list, when a stock addition is attempted, then it is refused and no tracked quantity changes.
-- R12-a: Given a known item and a positive whole quantity, when stock is added, then exactly that amount is added to the item's existing quantity.
+- R12-a: Given a known item and a positive whole quantity, when stock is added, then exactly that amount is added to the item's existing quantity. R12-c: Given an accepted stock delivery, when it is recorded, then the cumulative received amount for that item increases by the delivered quantity.
 - R12-b: Given quantity 0, a negative quantity, or a fractional quantity, when stock is added, then it is refused and all quantities remain unchanged.
 - R13-a: Given a family of 1 or 4 members, when the package guide is viewed, then the Small package shows flour 10 kg, rice 5 kg, sugar 2 kg, oil 2 litres, and daal 2 kg.
 - R13-b: Given a family of 5 or more members, when the package guide is viewed, then the Large package shows flour 20 kg, rice 10 kg, sugar 4 kg, oil 4 litres, and daal 4 kg.
