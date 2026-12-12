@@ -10,7 +10,6 @@ next-env.d.ts
 # Secrets: never put these on GitHub
 .env
 .env*.local
-.env.example
 
 # Other
 .vercel
