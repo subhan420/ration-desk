@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AREAS, createRationDesk, ITEMS, maskCnic, type Area, type Family, type Item } from "@/lib/ration-desk";
+import { buildMonthlyReportCsv } from "@/lib/monthly-report-csv";
 
 const STORAGE_KEY = "ration-desk-data";
 const units: Record<Item, string> = { flour: "kg", rice: "kg", sugar: "kg", oil: "litres", daal: "kg" };
@@ -9,10 +10,6 @@ const units: Record<Item, string> = { flour: "kg", rice: "kg", sugar: "kg", oil:
 function localMonthValue() {
   const today = new Date();
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function csvCell(value: string | number) {
-  return `"${String(value).replaceAll('"', '""')}"`;
 }
 
 export default function MonthlyReportPage() {
@@ -40,18 +37,7 @@ export default function MonthlyReportPage() {
   const familiesByCnic = useMemo(() => new Map(families.map((family) => [family.cnic, family])), [families]);
 
   function downloadCsv() {
-    const rows: (string | number)[][] = [
-      ["Section", "Name", "Value", "Unit", "Details"],
-      ["Summary", "Month", month, "", ""],
-      ["Summary", "Successful distributions", report.familiesServed, "", ""],
-      ...AREAS.map((area) => ["Distributions by area", area, report.byArea[area], "families", ""]),
-      ...ITEMS.map((item) => ["Items used", item, report.stockUsed[item], units[item], ""]),
-      ...report.notServed.map((cnic) => {
-        const family = familiesByCnic.get(cnic);
-        return ["Eligible, not served", family?.name ?? "Registered family", maskCnic(cnic), "", family?.area ?? ""];
-      }),
-    ];
-    const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    const csv = buildMonthlyReportCsv(month, report, families);
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

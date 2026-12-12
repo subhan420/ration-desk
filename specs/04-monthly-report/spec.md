@@ -20,7 +20,7 @@ Desk volunteers need a clear monthly summary of ration distributions, area cover
 ## 4. Acceptance criteria
 - R22-a: Given 3 successful distributions dated in 2026-12 and 1 in 2027-01, when the 2026-12 report is requested, then its families-served total is 3.
 - R23-a: Given 2 December distributions in Orangi and none in Malir, when the 2026-12 report is requested, then Orangi is 2, Malir is 0, and all other areas are present with their counts.
-- R24-a: Given December distributions using 10 kg flour and 5 litres oil in total, when the 2026-12 report is requested, then flour usage is 10 and oil usage is 5; all other items are included with their totals, including 0.
+- R24-a: Given two Small-package distributions in December, when the 2026-12 report is requested, then flour usage is 20 kg, rice 10 kg, sugar 4 kg, oil 4 litres, and daal 4 kg; every item is included.
 - R25-a: Given a currently eligible registered family with no distribution dated in 2026-12 and another eligible family with a December distribution, when the 2026-12 report is requested, then only the unserved family's CNIC is listed.
 - R25-b: Given a registered family currently marked review or not eligible with no December distribution, when the report is requested, then that family's CNIC is not listed as eligible and unserved.
 - R26-a: Given a report for 2026-12, when the volunteer downloads it, then a CSV file for that month contains the service total, every area count, every item usage total, and the eligible not-served families.
