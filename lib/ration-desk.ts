@@ -55,7 +55,8 @@ export type RationDesk = {
 
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
-  throw new Error("Not built yet");
+  const match = /^(\d{5})-(\d{7})-(\d)$/.exec(cnic);
+  return match ? `${match[1]}-*******-${match[3]}` : "Invalid CNIC";
 }
 
 /**
@@ -63,5 +64,93 @@ export function maskCnic(cnic: string): string {
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
-  throw new Error("Not built yet");
+  type DeskState = { families: Family[] };
+
+  const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+
+  const isFamily = (value: unknown): value is Family => {
+    if (!isRecord(value)) return false;
+    return (
+      typeof value.name === "string" &&
+      typeof value.cnic === "string" &&
+      typeof value.phone === "string" &&
+      typeof value.area === "string" &&
+      typeof value.members === "number" &&
+      typeof value.income === "number" &&
+      (value.status === "eligible" || value.status === "review" || value.status === "not_eligible")
+    );
+  };
+
+  const initialFamilies =
+    isRecord(saved) && Array.isArray(saved.families) && saved.families.every(isFamily)
+      ? saved.families.map((family) => ({ ...family }))
+      : [];
+  const state: DeskState = { families: initialFamilies };
+
+  const failure = (error: string): Fail => ({ ok: false, error });
+  const notBuilt = (): never => {
+    throw new Error("This feature is not built yet");
+  };
+
+  return {
+    registerFamily(input) {
+      if (typeof input.name !== "string" || input.name.trim().length === 0) {
+        return failure("Enter the head of family's name.");
+      }
+      if (typeof input.cnic !== "string" || !/^\d{5}-\d{7}-\d$/.test(input.cnic)) {
+        return failure("Enter a CNIC in the format 42101-1234567-1.");
+      }
+      if (typeof input.phone !== "string" || !/^03\d{9}$/.test(input.phone)) {
+        return failure("Enter an 11-digit phone number starting with 03.");
+      }
+      if (!(AREAS as readonly string[]).includes(input.area)) {
+        return failure("Choose one of the listed areas.");
+      }
+      if (!Number.isInteger(input.members) || input.members < 1 || input.members > 20) {
+        return failure("Family members must be a whole number from 1 to 20.");
+      }
+      if (!Number.isInteger(input.income) || input.income < 0) {
+        return failure("Monthly income must be a whole number of rupees, zero or more.");
+      }
+      if (state.families.some((family) => family.cnic === input.cnic)) {
+        return failure("A family with this CNIC is already registered.");
+      }
+
+      const incomePerPerson = input.income / input.members;
+      const status: Status =
+        incomePerPerson <= 8000 ? "eligible" : incomePerPerson <= 12000 ? "review" : "not_eligible";
+      state.families.push({ ...input, status });
+      return { ok: true, status };
+    },
+
+    getFamily(cnic) {
+      const family = state.families.find((entry) => entry.cnic === cnic);
+      return family ? { ...family } : undefined;
+    },
+
+    addStock() {
+      return notBuilt();
+    },
+
+    getStock() {
+      return notBuilt();
+    },
+
+    getLowStockItems() {
+      return notBuilt();
+    },
+
+    distribute() {
+      return notBuilt();
+    },
+
+    getMonthlyReport() {
+      return notBuilt();
+    },
+
+    getData() {
+      return { families: state.families.map((family) => ({ ...family })) };
+    },
+  };
 }

@@ -32,7 +32,7 @@ Volunteers need one reliable register for families seeking monthly ration. The r
 - R7-a: Given a previously registered CNIC, when submitted again, then registration fails and the original family remains unchanged.
 - R8-a: Given 5 members and income Rs 40,000 (Rs 8,000 per person), when registered, then status is eligible. R8-b: Given 5 members and income Rs 40,001, when registered, then status is review. R8-c: Given 5 members and income Rs 60,000, when registered, then status is review. R8-d: Given 5 members and income Rs 60,001, when registered, then status is not eligible. R8-e: Given a quotient with fractional rupees, when classified, then the exact quotient is compared to the thresholds without rounding.
 - R9-a: Given CNIC `42101-1234567-1`, when shown in the family list or returned by `maskCnic`, then it appears as `42101-*******-1` and never in full.
-- R10-a: Given any invalid registration, when submitted, then the result has `ok: false` and a readable error. R10-b: Given invalid details, when submitted, then the family count/data is unchanged.
+- R10-a: Given any invalid registration, when submitted, then the result has `ok: false` and a readable error. R10-b: Given invalid details, when submitted, then the family count/data is unchanged. R10-c: Given two independently created desks, when a family is registered in one, then it is absent from the other. R10-d: Given saved desk data, when a desk is recreated from it, then registered families are restored.
 
 ## 5. Edge cases
 - Whitespace-only name, malformed CNIC with spaces, and unknown area.
