@@ -3,7 +3,7 @@
 - Spec: specs/05-supabase-platform/spec.md
 
 ## 1. Approach
-Use Supabase Postgres as the shared source of truth, Supabase Auth for user identity, and the current Next.js 16 App Router with cookie-based SSR. Keep business mutations in server-only actions or route handlers and make distribution a single database transaction so concurrent volunteers cannot overspend stock or duplicate service. Apply grants and RLS policies to every exposed table, and keep authorization rules consistent with the client-approved role model.
+Use Supabase Postgres as the shared source of truth, Supabase Auth for invite-only user identity, and the current Next.js 16 App Router with cookie-based SSR. Keep business mutations in server-only actions or route handlers and make distribution a single database transaction so concurrent volunteers cannot overspend stock or duplicate service. Apply grants and RLS policies to every exposed table, and keep authorization rules consistent with the confirmed Volunteer/Supervisor roles. New profiles default to Volunteer; project administration assigns the first Supervisor.
 
 ## 2. Files
 | File | New or changed | What it does |

@@ -1,7 +1,7 @@
 # Spec: Supabase Data and Access
 
 - Feature: Optional levels 2 and 3 — Supabase database, authentication, and authorization
-- Status: Draft
+- Status: Checked
 
 ## 1. Goal
 Keep the ration desk's families, stock, distributions, slips, and reports in a shared Supabase database. Require authenticated desk users and enforce the agreed volunteer/supervisor permissions at the application and database layers.
@@ -20,6 +20,7 @@ Keep the ration desk's families, stock, distributions, slips, and reports in a s
 - AUTH2: Accounts are invite-only and have one of two roles. Volunteers can register families, add stock, distribute ration, and view reports. Supervisors can do those actions and change a family's `review` status to either `eligible` or `not_eligible`.
 - AUTH3: Signed-out visitors cannot use family, stock, distribution, or report features.
 - AUTH4: A user can sign out and end their session.
+- AUTH5: New users are invited by a desk administrator; public self-registration is disabled. New profiles default to Volunteer and Supervisor role assignment is restricted to trusted project administration.
 - MIG1: Start with an empty cloud database. Clear the existing `ration-desk-data` browser localStorage entry and do not import it into Supabase.
 
 ## 4. Acceptance criteria
@@ -33,12 +34,14 @@ Keep the ration desk's families, stock, distributions, slips, and reports in a s
 - AUTH1-a: Given valid credentials, when the user signs in, then the app establishes a server-compatible session.
 - AUTH2-a: Given a Volunteer, when they use family registration, stock, distribution, or reports, then those workflows are allowed. Given the same Volunteer, when they try to resolve a review case, then the action is denied.
 - AUTH2-b: Given a Supervisor, when they change a family from `review` to `eligible` or `not_eligible`, then the status is saved and the family can receive ration only if its new status is `eligible`.
+- AUTH5-a: Given an unauthenticated visitor, when they try to create an account through the app, then no public sign-up path is available.
 - AUTH3-a: Given no valid session, when a user opens a protected route, then they are redirected to sign in.
 - AUTH4-a: Given a signed-in user, when they sign out, then protected pages require signing in again.
 - MIG1-a: Given an existing `ration-desk-data` localStorage entry, when the database-backed app starts, then the key is removed and no record is uploaded.
 
 ## 5. Edge cases
 - A session may expire while a desk action is in progress; the action must not be duplicated after sign-in.
+- A newly invited user has Volunteer permissions until a trusted administrator assigns Supervisor.
 - Database errors must not leave an incomplete ration handover or consume a slip number.
 - Client-side UI checks are not authorization; all permissions must also be checked server-side and enforced through RLS or trusted database functions.
 - Local development without Supabase configuration must fail clearly rather than silently writing to localStorage as if the database were connected.
@@ -56,4 +59,4 @@ Keep the ration desk's families, stock, distributions, slips, and reports in a s
 | Should existing localStorage desk records be imported, or should the cloud database start empty? | Remove the existing localStorage data and start a new empty cloud database. Do not import localStorage. |
 
 ## 8. Change log
-- v1 (2026-12-12): Specified invite-only Volunteer/Supervisor access, supervisor review decisions, and a new empty cloud database.
+- v1 (2026-12-12): Specified invite-only Volunteer/Supervisor access, supervisor review decisions, empty cloud data, and removal of browser-persisted desk records.
