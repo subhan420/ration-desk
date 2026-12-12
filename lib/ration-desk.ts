@@ -64,7 +64,7 @@ export function maskCnic(cnic: string): string {
  * Each desk keeps its own data: two desks never share families, stock or slips.
  */
 export function createRationDesk(saved?: DeskData): RationDesk {
-  type DeskState = { families: Family[] };
+  type DeskState = { families: Family[]; stock: Record<Item, number>; totalReceived: Record<Item, number> };
 
   const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value);
@@ -86,7 +86,25 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     isRecord(saved) && Array.isArray(saved.families) && saved.families.every(isFamily)
       ? saved.families.map((family) => ({ ...family }))
       : [];
-  const state: DeskState = { families: initialFamilies };
+  const defaultStock: Record<Item, number> = { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+  const savedStock = isRecord(saved) && isRecord(saved.stock) ? saved.stock : undefined;
+  const initialStock = savedStock
+    ? Object.fromEntries(ITEMS.map((item) => {
+        const quantity = savedStock[item];
+        return [item, typeof quantity === "number" && Number.isInteger(quantity) && quantity >= 0 ? quantity : 0];
+      })) as Record<Item, number>
+    : defaultStock;
+  const savedReceived = isRecord(saved) && isRecord(saved.totalReceived) ? saved.totalReceived : undefined;
+  const initialReceived = savedReceived
+    ? Object.fromEntries(ITEMS.map((item) => {
+        const received = savedReceived[item];
+        const validReceived = typeof received === "number" && Number.isInteger(received) && received >= 0
+          ? received
+          : initialStock[item];
+        return [item, Math.max(validReceived, initialStock[item])];
+      })) as Record<Item, number>
+    : { ...initialStock };
+  const state: DeskState = { families: initialFamilies, stock: initialStock, totalReceived: initialReceived };
 
   const failure = (error: string): Fail => ({ ok: false, error });
   const notBuilt = (): never => {
@@ -129,16 +147,26 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return family ? { ...family } : undefined;
     },
 
-    addStock() {
-      return notBuilt();
+    addStock(item, quantity) {
+      if (!(ITEMS as readonly string[]).includes(item)) {
+        return failure("Choose one of the five listed stock items.");
+      }
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        return failure("Quantity must be a whole number greater than zero.");
+      }
+      state.stock[item as Item] += quantity;
+      state.totalReceived[item as Item] += quantity;
+      return { ok: true };
     },
 
     getStock() {
-      return notBuilt();
+      return { ...state.stock };
     },
 
     getLowStockItems() {
-      return notBuilt();
+      return ITEMS.filter((item) =>
+        state.totalReceived[item] > 0 && state.stock[item] < state.totalReceived[item] * 0.1,
+      );
     },
 
     distribute() {
@@ -150,7 +178,11 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getData() {
-      return { families: state.families.map((family) => ({ ...family })) };
+      return {
+        families: state.families.map((family) => ({ ...family })),
+        stock: { ...state.stock },
+        totalReceived: { ...state.totalReceived },
+      };
     },
   };
 }
