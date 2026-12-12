@@ -58,4 +58,43 @@ describe("Feature 2: Stock", () => {
     expect(restored.addStock("oil", 1).ok).toBe(true);
     expect(desk.getStock().oil).toBe(8);
   });
+
+  it("R12-c, R14-c: accepted stock additions increase that item's cumulative received total", () => {
+    const desk = createRationDesk();
+    desk.addStock("flour", 4);
+    desk.addStock("flour", 6);
+    expect(desk.getData()).toMatchObject({ totalReceived: { flour: 10 } });
+  });
+
+  it("R14-a: stock exactly at 10% of receipts is not low", () => {
+    const desk = createRationDesk({
+      families: [],
+      stock: { flour: 1, rice: 0, sugar: 0, oil: 0, daal: 0 },
+      totalReceived: { flour: 10, rice: 0, sugar: 0, oil: 0, daal: 0 },
+    });
+    expect(desk.getLowStockItems()).not.toContain("flour");
+  });
+
+  it("R14-b: stock below 10% of receipts is low", () => {
+    const desk = createRationDesk({
+      families: [],
+      stock: { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 },
+      totalReceived: { flour: 10, rice: 0, sugar: 0, oil: 0, daal: 0 },
+    });
+    expect(desk.getLowStockItems()).toContain("flour");
+  });
+
+  it("R14-c: each item is compared with its own received total", () => {
+    const desk = createRationDesk({
+      families: [],
+      stock: { flour: 0, rice: 1, sugar: 0, oil: 0, daal: 0 },
+      totalReceived: { flour: 100, rice: 10, sugar: 0, oil: 0, daal: 0 },
+    });
+    expect(desk.getLowStockItems()).toEqual(["flour"]);
+  });
+
+  it("R14-d: an item with no received stock is not low", () => {
+    const desk = createRationDesk();
+    expect(desk.getLowStockItems()).toEqual([]);
+  });
 });
