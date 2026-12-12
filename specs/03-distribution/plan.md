@@ -3,7 +3,7 @@
 - Spec: specs/03-distribution/spec.md
 
 ## 1. Approach
-Extend each desk's private saved state with successful ration records and a persisted slip counter. Validate the family, monthly limit, and full package stock before mutating any state. On success, subtract all five package amounts atomically, record the ration date and slip, and return the package from the existing contract. Add a client page for CNIC/date entry and a clear handover summary. Finalize month semantics, refusal priority, and slip behavior from the client answers before writing dependent tests and implementation.
+Extend each desk's private saved state with successful ration records and a persisted global slip sequence. Validate the family, 30-full-day waiting period, and full package stock before mutating any state. On success, subtract all five package amounts atomically, record the ration date and slip, and return the package from the existing contract. Add a client page for CNIC/date entry and a clear handover summary. Use the confirmed refusal priority for consistent messages.
 
 ## 2. Files
 | File | New or changed | What it does |
@@ -15,12 +15,12 @@ Extend each desk's private saved state with successful ration records and a pers
 | `app/globals.css` | Changed | Styles the distribution page, navigation, and slip summary. |
 
 ## 3. Data
-Extend `getData()` output with successful ration records and the last assigned slip sequence. A ration record stores the family's CNIC, ISO date, slip number, and package quantities; refused attempts are never recorded.
+Extend `getData()` output with successful ration records and the last assigned slip sequence. A ration record stores the family's CNIC, ISO date, slip number, and package quantities; refused attempts are never recorded or assigned a number.
 
 ```json
 {
   "rations": [
-    { "cnic": "42101-1234567-1", "date": "2026-12-14", "slip": "(client format pending)", "package": { "flour": 10, "rice": 5, "sugar": 2, "oil": 2, "daal": 2 } }
+    { "cnic": "42101-1234567-1", "date": "2026-12-14", "slip": "RD-202612-0001", "package": { "flour": 10, "rice": 5, "sugar": 2, "oil": 2, "daal": 2 } }
   ],
   "lastSlipNumber": 1
 }
@@ -44,10 +44,10 @@ Extend `getData()` output with successful ration records and the last assigned s
 | Test name | Checks criterion | Test file |
 |---|---|---|
 | Eligibility and unknown-family refusal | R16-a/b/c, R17-a | `tests/03-distribution.test.ts` |
-| Monthly restriction and boundary | R18-a | `tests/03-distribution.test.ts`, after client answer |
+| 30-full-day restriction and day 31 boundary | R18-a/b | `tests/03-distribution.test.ts` |
 | Small/Large package and exact-stock success | R19-a/b/c | `tests/03-distribution.test.ts` |
 | One-item-short atomic refusal and exact stock deduction | R19-d, R20-a | `tests/03-distribution.test.ts` |
-| Slip sequence, format, refusal, and restore | R21-a | `tests/03-distribution.test.ts`, after client answer |
+| Global slip sequence, format, refusal, and restore | R21-a/b | `tests/03-distribution.test.ts` |
 
 ## 7. Risks
 - The client answers affect business behavior and hidden-test expectations; do not substitute guessed defaults.
