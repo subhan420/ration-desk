@@ -124,7 +124,7 @@ export default function StockPage() {
           <section className="panel warning-panel" aria-labelledby="warning-title" role="status">
             <div className="warning-icon" aria-hidden="true">!</div>
             <div><p className="eyebrow">STOCK ALERTS</p><h2 id="warning-title">Items running low</h2>
-              <p>{lowStockItems.map((stockItem) => `${stockItem[0].toUpperCase() + stockItem.slice(1)} (${stock[stockItem]} ${units[stockItem]})`).join(", ")}. Each is below 10% of its total received.</p>
+              <p>{lowStockItems.map((stockItem) => `${stockItem[0].toUpperCase() + stockItem.slice(1)} (${stock[stockItem]} ${units[stockItem]})`).join(", ")}. Each listed item is below 50 in its unit.</p>
             </div>
           </section>
         )}

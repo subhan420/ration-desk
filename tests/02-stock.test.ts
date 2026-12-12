@@ -59,42 +59,42 @@ describe("Feature 2: Stock", () => {
     expect(desk.getStock().oil).toBe(8);
   });
 
-  it("R12-c, R14-c: accepted stock additions increase that item's cumulative received total", () => {
+  it("R12-c: accepted stock additions increase that item's cumulative received total", () => {
     const desk = createRationDesk();
     desk.addStock("flour", 4);
     desk.addStock("flour", 6);
     expect(desk.getData()).toMatchObject({ totalReceived: { flour: 10 } });
   });
 
-  it("R14-a: stock exactly at 10% of receipts is not low", () => {
+  it("R14-a: one item below 50 triggers a warning even when the others are not low", () => {
     const desk = createRationDesk({
       families: [],
-      stock: { flour: 1, rice: 0, sugar: 0, oil: 0, daal: 0 },
-      totalReceived: { flour: 10, rice: 0, sugar: 0, oil: 0, daal: 0 },
-    });
-    expect(desk.getLowStockItems()).not.toContain("flour");
-  });
-
-  it("R14-b: stock below 10% of receipts is low", () => {
-    const desk = createRationDesk({
-      families: [],
-      stock: { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 },
-      totalReceived: { flour: 10, rice: 0, sugar: 0, oil: 0, daal: 0 },
-    });
-    expect(desk.getLowStockItems()).toContain("flour");
-  });
-
-  it("R14-c: each item is compared with its own received total", () => {
-    const desk = createRationDesk({
-      families: [],
-      stock: { flour: 0, rice: 1, sugar: 0, oil: 0, daal: 0 },
-      totalReceived: { flour: 100, rice: 10, sugar: 0, oil: 0, daal: 0 },
+      stock: { flour: 49, rice: 50, sugar: 51, oil: 80, daal: 60 },
     });
     expect(desk.getLowStockItems()).toEqual(["flour"]);
   });
 
-  it("R14-d: an item with no received stock is not low", () => {
-    const desk = createRationDesk();
+  it("R14-b: stock exactly at 50 does not trigger a warning", () => {
+    const desk = createRationDesk({
+      families: [],
+      stock: { flour: 50, rice: 50, sugar: 50, oil: 50, daal: 50 },
+    });
+    expect(desk.getLowStockItems()).toEqual([]);
+  });
+
+  it("R14-c: each item is checked independently and all low items are returned", () => {
+    const desk = createRationDesk({
+      families: [],
+      stock: { flour: 49, rice: 10, sugar: 50, oil: 75, daal: 0 },
+    });
+    expect(desk.getLowStockItems()).toEqual(["flour", "rice", "daal"]);
+  });
+
+  it("R14-d: items all at or above 50 do not trigger a warning", () => {
+    const desk = createRationDesk({
+      families: [],
+      stock: { flour: 50, rice: 51, sugar: 100, oil: 75, daal: 500 },
+    });
     expect(desk.getLowStockItems()).toEqual([]);
   });
 });

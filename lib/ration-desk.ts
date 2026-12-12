@@ -218,9 +218,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
 
     getLowStockItems() {
-      return ITEMS.filter((item) =>
-        state.totalReceived[item] > 0 && state.stock[item] < state.totalReceived[item] * 0.1,
-      );
+      return ITEMS.filter((item) => state.stock[item] < 50);
     },
 
     distribute(cnic, date) {

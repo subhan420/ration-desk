@@ -112,7 +112,7 @@ export default function DistributionPage() {
         {lowStockItems.length > 0 && (
           <section className="panel distribution-alert distribution-alert-low" aria-live="polite" role="status">
             <div className="warning-icon" aria-hidden="true">!</div>
-            <div><p className="eyebrow">STOCK ALERTS</p><h2>Items running low</h2><p>{lowStockItems.map((item) => `${item[0].toUpperCase() + item.slice(1)} (${stock[item]} ${units[item]})`).join(", ")}. Below 10% of total received.</p></div>
+            <div><p className="eyebrow">STOCK ALERTS</p><h2>Items running low</h2><p>{lowStockItems.map((item) => `${item[0].toUpperCase() + item.slice(1)} (${stock[item]} ${units[item]})`).join(", ")}. Each listed item is below 50 in its unit.</p></div>
           </section>
         )}
       </div>
