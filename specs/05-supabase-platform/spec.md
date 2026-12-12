@@ -17,10 +17,10 @@ Keep the ration desk's families, stock, distributions, slips, and reports in a s
 - DB4: All database tables exposed to the application use Row Level Security and explicit privileges; anonymous visitors cannot read or change desk data.
 - DB5: Supabase project URL and publishable key are configured through environment variables. A service-role secret is never exposed to the browser or committed.
 - AUTH1: Desk users authenticate through Supabase Auth and keep a secure server-compatible session.
-- AUTH2: The agreed role model controls access to protected desk actions and pages on the server, with database policies enforcing the same restrictions.
+- AUTH2: Accounts are invite-only and have one of two roles. Volunteers can register families, add stock, distribute ration, and view reports. Supervisors can do those actions and change a family's `review` status to either `eligible` or `not_eligible`.
 - AUTH3: Signed-out visitors cannot use family, stock, distribution, or report features.
 - AUTH4: A user can sign out and end their session.
-- MIG1: Existing browser-saved data is handled according to the client's decision; never upload it automatically without an explicit, reviewed migration path.
+- MIG1: Start with an empty cloud database. Clear the existing `ration-desk-data` browser localStorage entry and do not import it into Supabase.
 
 ## 4. Acceptance criteria
 - DB1-a: Given a family, stock change, or successful distribution is saved, when a different authorized desk session loads the app, then it sees the same persisted data.
@@ -28,13 +28,14 @@ Keep the ration desk's families, stock, distributions, slips, and reports in a s
 - DB2-b: Given two requests could serve the same family concurrently, when both reach the database, then at most one succeeds within the distribution restriction.
 - DB3-a: Given distributions in two months, when a report for one month is requested, then its totals include only that month's records and zero-fill all areas and items.
 - DB4-a: Given an anonymous request, when it queries or mutates any desk table, then the database denies access.
-- DB4-b: Given a signed-in user without the required role, when they invoke a restricted action directly, then the database denies the operation even if they bypass the UI.
+- DB4-b: Given a signed-in Volunteer, when they attempt a Supervisor-only review decision directly, then the database denies the operation even if they bypass the UI.
 - DB5-a: Given environment variables are absent, when the app starts, then it gives a clear setup error without crashing during unrelated static rendering.
 - AUTH1-a: Given valid credentials, when the user signs in, then the app establishes a server-compatible session.
-- AUTH2-a: Given each agreed role, when it opens allowed pages/actions, then access matches the role policy; a disallowed direct request is rejected.
+- AUTH2-a: Given a Volunteer, when they use family registration, stock, distribution, or reports, then those workflows are allowed. Given the same Volunteer, when they try to resolve a review case, then the action is denied.
+- AUTH2-b: Given a Supervisor, when they change a family from `review` to `eligible` or `not_eligible`, then the status is saved and the family can receive ration only if its new status is `eligible`.
 - AUTH3-a: Given no valid session, when a user opens a protected route, then they are redirected to sign in.
 - AUTH4-a: Given a signed-in user, when they sign out, then protected pages require signing in again.
-- MIG1-a: Given an existing localStorage desk, when cloud support is first enabled, then no local record is uploaded unless the approved migration flow is explicitly run.
+- MIG1-a: Given an existing `ration-desk-data` localStorage entry, when the database-backed app starts, then the key is removed and no record is uploaded.
 
 ## 5. Edge cases
 - A session may expire while a desk action is in progress; the action must not be duplicated after sign-in.
@@ -51,8 +52,8 @@ Keep the ration desk's families, stock, distributions, slips, and reports in a s
 ## 7. Questions and client answers
 | Question | Client's answer |
 |---|---|
-| What roles and permissions are required, and should accounts be invite-only or self-service? | Pending. Proposed: invite-only Volunteers and Supervisors; Volunteers use desk workflows and Supervisors additionally handle review cases. |
-| Should existing localStorage desk records be imported, or should the cloud database start empty? | Pending. Proposed: start empty, validate the connection with fictional data, and import only through an explicit migration. |
+| What roles and permissions are required, and should accounts be invite-only or self-service? | Invite-only Volunteer and Supervisor accounts. Volunteers can register families, add stock, distribute ration, and view reports. Supervisors can also change a `review` status to `eligible` or `not_eligible`. |
+| Should existing localStorage desk records be imported, or should the cloud database start empty? | Remove the existing localStorage data and start a new empty cloud database. Do not import localStorage. |
 
 ## 8. Change log
-- v1 (2026-12-12): Drafted optional Supabase database and authentication scope; role and migration behavior await client confirmation.
+- v1 (2026-12-12): Specified invite-only Volunteer/Supervisor access, supervisor review decisions, and a new empty cloud database.
