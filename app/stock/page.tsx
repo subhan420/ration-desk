@@ -120,12 +120,14 @@ export default function StockPage() {
           </div>
         </section>
 
-        <section className="panel warning-panel" aria-labelledby="warning-title">
-          <div className="warning-icon" aria-hidden="true">!</div>
-          <div><p className="eyebrow">STOCK ALERTS</p><h2 id="warning-title">{lowStockItems.length ? "Items running low" : "Low-stock warning"}</h2>
-            {lowStockItems.length ? <p>{lowStockItems.map((stockItem) => `${stockItem[0].toUpperCase() + stockItem.slice(1)} (${stock[stockItem]} ${units[stockItem]})`).join(", ")}. Each is below 10% of its total received.</p> : <p>No items are below 10% of their total received stock.</p>}
-          </div>
-        </section>
+        {lowStockItems.length > 0 && (
+          <section className="panel warning-panel" aria-labelledby="warning-title" role="status">
+            <div className="warning-icon" aria-hidden="true">!</div>
+            <div><p className="eyebrow">STOCK ALERTS</p><h2 id="warning-title">Items running low</h2>
+              <p>{lowStockItems.map((stockItem) => `${stockItem[0].toUpperCase() + stockItem.slice(1)} (${stock[stockItem]} ${units[stockItem]})`).join(", ")}. Each is below 10% of its total received.</p>
+            </div>
+          </section>
+        )}
 
         <section className="panel package-panel" aria-labelledby="package-title">
           <div className="panel-heading package-heading">
