@@ -86,6 +86,7 @@ export default function Home() {
           <a className="nav-link nav-link-active" href="/">Families</a>
           <a className="nav-link" href="/stock">Stock</a>
           <a className="nav-link" href="/distribution">Distribution</a>
+          <a className="nav-link" href="/report">Monthly report</a>
         </nav>
       </header>
 

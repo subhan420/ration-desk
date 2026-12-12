@@ -161,10 +161,6 @@ export function createRationDesk(saved?: DeskData): RationDesk {
   };
 
   const failure = (error: string): Fail => ({ ok: false, error });
-  const notBuilt = (): never => {
-    throw new Error("This feature is not built yet");
-  };
-
   return {
     registerFamily(input) {
       if (typeof input.name !== "string" || input.name.trim().length === 0) {
@@ -261,8 +257,30 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return { ok: true, slip, package: rationPackage };
     },
 
-    getMonthlyReport() {
-      return notBuilt();
+    getMonthlyReport(month) {
+      const byArea: Record<Area, number> = { "Naya Nazimabad": 0, Orangi: 0, Korangi: 0, Lyari: 0, Malir: 0 };
+      const stockUsed: Record<Item, number> = { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+      const monthMatches = /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
+      const rations = monthMatches ? state.rations.filter((ration) => ration.date.slice(0, 7) === month) : [];
+      const served = new Set<string>();
+
+      for (const ration of rations) {
+        served.add(ration.cnic);
+        const family = state.families.find((entry) => entry.cnic === ration.cnic);
+        if (family && (AREAS as readonly string[]).includes(family.area)) {
+          byArea[family.area as Area] += 1;
+        }
+        for (const item of ITEMS) stockUsed[item] += ration.package[item];
+      }
+
+      return {
+        familiesServed: rations.length,
+        byArea,
+        stockUsed,
+        notServed: state.families
+          .filter((family) => family.status === "eligible" && !served.has(family.cnic))
+          .map((family) => family.cnic),
+      };
     },
 
     getData() {

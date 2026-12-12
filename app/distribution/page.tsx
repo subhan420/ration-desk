@@ -75,6 +75,7 @@ export default function DistributionPage() {
           <a className="nav-link" href="/">Families</a>
           <a className="nav-link" href="/stock">Stock</a>
           <a className="nav-link nav-link-active" href="/distribution">Distribution</a>
+          <a className="nav-link" href="/report">Monthly report</a>
         </nav>
       </header>
 
