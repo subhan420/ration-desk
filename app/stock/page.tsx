@@ -64,6 +64,7 @@ export default function StockPage() {
           <a className="nav-link" href="/">Families</a>
           <a className="nav-link nav-link-active" href="/stock">Stock</a>
           <a className="nav-link" href="/distribution">Distribution</a>
+          <a className="nav-link" href="/report">Monthly report</a>
         </nav>
       </header>
 
