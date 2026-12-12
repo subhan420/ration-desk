@@ -3,7 +3,7 @@
 - Spec: specs/02-stock/spec.md
 
 ## 1. Approach
-Extend each desk's existing private state with the five-item stock record and preserve it when desk data is serialized and restored. Validate item names and positive whole quantities before mutation. Show current quantities, units, the two client-defined package guides, and low-stock warnings in the stock screen. Keep R14 pending until its threshold and equality rule are confirmed.
+Extend each desk's existing private state with on-hand stock and cumulative received totals for all five items, preserving both when desk data is serialized and restored. Validate item names and positive whole quantities before mutation. Show current quantities, units, the two client-defined package guides, and warnings when an item's on-hand stock is strictly below 10% of its own cumulative received amount.
 
 ## 2. Files
 | File | New or changed | What it does |
@@ -20,7 +20,8 @@ The serialized desk data extends the existing family data with stock quantities.
 ```json
 {
   "families": [],
-  "stock": { "flour": 0, "rice": 0, "sugar": 0, "oil": 0, "daal": 0 }
+  "stock": { "flour": 0, "rice": 0, "sugar": 0, "oil": 0, "daal": 0 },
+  "totalReceived": { "flour": 0, "rice": 0, "sugar": 0, "oil": 0, "daal": 0 }
 }
 ```
 
@@ -29,14 +30,14 @@ The serialized desk data extends the existing family data with stock quantities.
 |---|---|---|---|
 | `addStock` | Item name and quantity | Success or clear failure | R11, R12, R15 |
 | `getStock` | None | Quantity for every item | R11, R15 |
-| `getLowStockItems` | None | Items below the confirmed client threshold | R14 |
+| `getLowStockItems` | None | Items below 10% of their own cumulative received total | R14 |
 | `createRationDesk` | Optional saved data | Desk instance with restored families and stock | R11, R15 |
 
 ## 5. Screens
 - Add stock form with one of the five items and a positive whole quantity.
 - Inventory table shows every item, its unit, and current amount.
 - Package guide shows Small and Large contents and their family-size ranges.
-- Warning area names low-stock items; threshold behavior is not finalized until the client answers R14.
+- Warning area names every item below its own cumulative received threshold; exactly 10% does not trigger.
 - Navigation links connect Families and Stock.
 
 ## 6. Test plan
@@ -49,5 +50,4 @@ The serialized desk data extends the existing family data with stock quantities.
 | Nonnegative and restored stock | R15-a | `tests/02-stock.test.ts` |
 
 ## 7. Risks
-- R14 is intentionally unresolved; implementing an arbitrary threshold would contradict the assignment's instruction to ask the client.
 - Updating serialization must preserve existing family records and must not create shared mutable state between desk instances.
