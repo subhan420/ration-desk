@@ -85,6 +85,15 @@ function dateToUtcDay(date: string): number | undefined {
   return Math.floor(timestamp / 86_400_000);
 }
 
+/** Days until the next ration is allowed under the rolling 30-day rule. */
+export function getDaysUntilNextRation(lastDistributionDate: string | null, today: string): number | null {
+  if (lastDistributionDate === null) return null;
+  const lastDay = dateToUtcDay(lastDistributionDate);
+  const todayDay = dateToUtcDay(today);
+  if (lastDay === undefined || todayDay === undefined || todayDay < lastDay) return null;
+  return Math.max(0, 31 - (todayDay - lastDay));
+}
+
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
 export function maskCnic(cnic: string): string {
   const match = /^(\d{5})-(\d{7})-(\d)$/.exec(cnic);

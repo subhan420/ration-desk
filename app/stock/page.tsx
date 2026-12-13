@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { ITEMS, getRationPackage, type Item } from "@/lib/ration-desk";
 import { AppNavigation } from "@/components/app-navigation";
-import { addStock, getLowStockItems, listInventory } from "@/app/actions/desk";
+import { addStock, getDeskRole, getLowStockItems, listInventory } from "@/app/actions/desk";
 
 const units: Record<Item, string> = { flour: "kg", rice: "kg", sugar: "kg", oil: "litres", daal: "kg" };
 const packages: Array<{ name: string; members: string; amounts: Record<Item, number> }> = [
@@ -12,6 +13,7 @@ const packages: Array<{ name: string; members: string; amounts: Record<Item, num
 ];
 
 export default function StockPage() {
+  const router = useRouter();
   const [stock, setStock] = useState<Record<Item, number>>({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
   const [lowStockItems, setLowStockItems] = useState<Item[]>([]);
   const [item, setItem] = useState<Item>("flour");
@@ -21,7 +23,9 @@ export default function StockPage() {
 
   useEffect(() => {
     let active = true;
-    Promise.all([listInventory(), getLowStockItems()]).then(([inventory, lowItems]) => {
+    getDeskRole().then(async (role) => {
+      if (role !== "supervisor") { router.replace("/"); return; }
+      const [inventory, lowItems] = await Promise.all([listInventory(), getLowStockItems()]);
       if (!active) return;
       setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
       setLowStockItems(lowItems);
@@ -32,7 +36,7 @@ export default function StockPage() {
       setReady(true);
     });
     return () => { active = false; };
-  }, []);
+  }, [router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -5,6 +5,7 @@ import type { FamilyInput, Item } from "@/lib/ration-desk";
 
 export async function getDeskRole() { return database.getDeskRole(); }
 export async function listFamilies() { return database.listFamilies(); }
+export async function getOwnFamilyOverview() { return database.getOwnFamilyOverview(); }
 export async function getFamily(cnic: string) { return database.getFamily(cnic); }
 export async function registerFamily(input: FamilyInput) { return database.registerFamily(input); }
 export async function resolveFamilyReview(id: string, status: "eligible" | "not_eligible") { return database.resolveFamilyReview(id, status); }

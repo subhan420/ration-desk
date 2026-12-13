@@ -47,13 +47,14 @@ export default function LoginPage() {
         <a className="brand auth-brand" href="/" aria-label="Ration Desk"><span className="brand-mark" aria-hidden="true">R</span><span>Ration Desk</span></a>
         <p className="eyebrow">STAFF ACCESS</p>
         <h1>Sign in</h1>
-        <p className="intro-copy">Desk accounts are provided by the administrator.</p>
+        <p className="intro-copy">Sign in to register families and manage the desk. Supervisor accounts are provided by an administrator.</p>
         <form onSubmit={handleSubmit}>
           <label className="field field-wide"><span>Email</span><input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
           <label className="field field-wide"><span>Password</span><input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
           {displayError && <p className="notice notice-error" role="alert">{displayError}</p>}
           <button className="submit-button" type="submit" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         </form>
+        <p className="intro-copy"><a href="/signup">New to the desk? Create a Volunteer account</a></p>
       </section>
     </main>
   );
