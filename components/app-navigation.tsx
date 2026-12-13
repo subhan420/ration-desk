@@ -1,18 +1,12 @@
 "use client";
 
 import { SignOutButton } from "./sign-out-button";
-import { useEffect, useState } from "react";
-import { getDeskRole } from "@/app/actions/desk";
+import { useDeskRole } from "./desk-role-provider";
 
 type ActivePage = "families" | "stock" | "distribution" | "report";
 
 export function AppNavigation({ active }: { active: ActivePage }) {
-  const [supervisor, setSupervisor] = useState(false);
-  useEffect(() => {
-    let current = true;
-    getDeskRole().then((role) => { if (current) setSupervisor(role === "supervisor"); }).catch(() => undefined);
-    return () => { current = false; };
-  }, []);
+  const supervisor = useDeskRole() === "supervisor";
   return (
     <nav className="topbar-nav" aria-label="Main navigation">
       <a className={`nav-link${active === "families" ? " nav-link-active" : ""}`} href="/">Families</a>

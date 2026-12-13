@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ITEMS, getRationPackage, type Item } from "@/lib/ration-desk";
 import { AppNavigation } from "@/components/app-navigation";
-import { addStock, getDeskRole, getLowStockItems, listInventory } from "@/app/actions/desk";
+import { useDeskRole } from "@/components/desk-role-provider";
+import { addStock, getInventoryOverview } from "@/app/actions/desk";
 
 const units: Record<Item, string> = { flour: "kg", rice: "kg", sugar: "kg", oil: "litres", daal: "kg" };
 const packages: Array<{ name: string; members: string; amounts: Record<Item, number> }> = [
@@ -14,18 +15,20 @@ const packages: Array<{ name: string; members: string; amounts: Record<Item, num
 
 export default function StockPage() {
   const router = useRouter();
+  const role = useDeskRole();
   const [stock, setStock] = useState<Record<Item, number>>({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
   const [lowStockItems, setLowStockItems] = useState<Item[]>([]);
   const [item, setItem] = useState<Item>("flour");
   const [quantity, setQuantity] = useState("");
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [ready, setReady] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (role === "volunteer") { router.replace("/"); return; }
+    if (role !== "supervisor") return;
     let active = true;
-    getDeskRole().then(async (role) => {
-      if (role !== "supervisor") { router.replace("/"); return; }
-      const [inventory, lowItems] = await Promise.all([listInventory(), getLowStockItems()]);
+    getInventoryOverview().then(({ inventory, lowStockItems: lowItems }) => {
       if (!active) return;
       setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
       setLowStockItems(lowItems);
@@ -36,31 +39,28 @@ export default function StockPage() {
       setReady(true);
     });
     return () => { active = false; };
-  }, [router]);
+  }, [role, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    let result: Awaited<ReturnType<typeof addStock>>;
+    setSaving(true);
     try {
-      result = await addStock(item, Number(quantity));
+      const result = await addStock(item, Number(quantity));
+      if (!result.ok) {
+        setNotice({ kind: "error", text: result.error });
+        return;
+      }
+      if (result.inventory) {
+        setStock(Object.fromEntries(result.inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
+        setLowStockItems(result.lowStockItems ?? []);
+      }
+      setQuantity("");
+      setNotice({ kind: "success", text: result.refreshWarning ?? `Added stock for ${item}.` });
     } catch (error) {
       setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not add stock." });
-      return;
+    } finally {
+      setSaving(false);
     }
-    if (!result.ok) {
-      setNotice({ kind: "error", text: result.error });
-      return;
-    }
-    try {
-      const [inventory, lowItems] = await Promise.all([listInventory(), getLowStockItems()]);
-      setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
-      setLowStockItems(lowItems);
-    } catch (error) {
-      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Stock was added, but inventory could not refresh." });
-      return;
-    }
-    setQuantity("");
-    setNotice({ kind: "success", text: `Added stock for ${item}.` });
   }
 
   return (
@@ -103,7 +103,7 @@ export default function StockPage() {
               <input type="number" min="1" step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} placeholder="Enter whole quantity" required />
             </label>
             {notice && <div className={`notice notice-${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}><span aria-hidden="true">{notice.kind === "success" ? "✓" : "!"}</span>{notice.text}</div>}
-            <button className="submit-button" type="submit" disabled={!ready}>Add stock <span aria-hidden="true">→</span></button>
+            <button className="submit-button" type="submit" disabled={!ready || saving}>{saving ? "Adding stock…" : "Add stock"} <span aria-hidden="true">→</span></button>
           </form>
         </section>
 

@@ -20,6 +20,9 @@ Use Supabase Auth with cookie-aware SSR. Keep sign-in and Volunteer signup on pu
 | `lib/db.ts`, `app/actions/desk.ts` | Separates Volunteer family/countdown reads from Supervisor desk operations and checks roles server-side. |
 | `app/page.tsx`, `components/app-navigation.tsx`, privileged pages | Shows Volunteer-owned family/countdown and hides/blocks Supervisor-only pages. |
 | `lib/ration-desk.ts` | Calculates remaining whole days using the established rolling 30-day rule. |
+| `components/desk-role-provider.tsx`, `app/layout.tsx`, `components/app-navigation.tsx` | Render role-appropriate navigation from the server-loaded role without a client-side flash. |
+| `lib/db.ts`, stock and distribution pages | Read inventory once per view/update instead of reloading the full desk snapshot for each stock panel. |
+| `app/signup/page.tsx` | Explain Supabase email-provider rejection codes and allow confirmation resend. |
 
 ## 3. Authorization map
 | Action | Visitor | Volunteer | Supervisor |

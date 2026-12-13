@@ -142,21 +142,49 @@ export async function resolveFamilyReview(id: string, status: "eligible" | "not_
 
 export async function listInventory(): Promise<InventoryRow[]> {
   await requireSupervisor();
-  return (await loadSnapshot()).inventory;
+  return readInventory();
 }
 
 export async function getLowStockItems(): Promise<Item[]> {
   await requireSupervisor();
-  return createRationDesk((await loadSnapshot()).deskData).getLowStockItems();
+  const inventory = await readInventory();
+  return getLowStockForInventory(inventory);
 }
 
-export async function addStock(item: Item, quantity: number) {
+async function readInventory(): Promise<InventoryRow[]> {
+  const { data, error } = await (await createClient()).from("inventory")
+    .select("item,unit,quantity,total_received").order("item");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as InventoryRow[];
+}
+
+function getLowStockForInventory(inventory: InventoryRow[]): Item[] {
+  const stock = Object.fromEntries(ITEMS.map((item) => [item, inventory.find((row) => row.item === item)?.quantity ?? 0])) as Record<Item, number>;
+  const totalReceived = Object.fromEntries(ITEMS.map((item) => [item, inventory.find((row) => row.item === item)?.total_received ?? 0])) as Record<Item, number>;
+  return createRationDesk({ stock, totalReceived } as unknown as DeskData).getLowStockItems();
+}
+
+export async function getInventoryOverview() {
   await requireSupervisor();
-  const snapshot = await loadSnapshot();
-  const decision = createRationDesk(snapshot.deskData).addStock(item, quantity);
+  const inventory = await readInventory();
+  return { inventory, lowStockItems: getLowStockForInventory(inventory) };
+}
+
+export async function addStock(item: Item, quantity: number): Promise<
+  | { ok: true; inventory?: InventoryRow[]; lowStockItems?: Item[]; refreshWarning?: string }
+  | { ok: false; error: string }
+> {
+  const decision = createRationDesk().addStock(item, quantity);
   if (!decision.ok) return decision;
-  const { error } = await (await createClient()).rpc("add_stock", { p_item: item, p_quantity: quantity });
-  return error ? failed(error.message.replace(/^.*?: /, "")) : { ok: true as const };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("add_stock", { p_item: item, p_quantity: quantity });
+  if (error) return failed(error.message.replace(/^.*?: /, ""));
+  try {
+    const inventory = await readInventory();
+    return { ok: true as const, inventory, lowStockItems: getLowStockForInventory(inventory) };
+  } catch {
+    return { ok: true as const, refreshWarning: "Stock was added, but the inventory could not refresh. Reload the page to see the latest amount." };
+  }
 }
 
 export async function distributeRation(cnic: string, date: string) {

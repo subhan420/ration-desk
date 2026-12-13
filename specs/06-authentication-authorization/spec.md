@@ -24,6 +24,8 @@ Let people create Volunteer accounts that can register exactly one family per ac
 - AUTH5: Public sign-up is allowed only as a Volunteer. The signup form has no role selector, and the database creates every self-registered profile with the `volunteer` role regardless of client-supplied metadata.
 - AUTH5a: A Supervisor account must be invited through trusted Supabase project administration. Only trusted administration can change a profile to `supervisor`; no public signup, client field, or user-editable profile can grant that role.
 - AUTH6: UI role checks are presentation only; database calls enforce the same permissions.
+- AUTH7: Signed-in users see navigation matching their role on the initial rendered page; Supervisor links must not appear late after navigation.
+- AUTH8: Signup reports email-provider rejections in clear terms. If Supabase accepts a confirmation request, the page offers a resend action and explains that delivery depends on the project's configured email provider.
 
 ## 4. Acceptance criteria
 - AUTH1-a: Given valid credentials, when sign-in succeeds, then a session is established and survives navigation and refresh.
@@ -44,6 +46,10 @@ Let people create Volunteer accounts that can register exactly one family per ac
 - AUTH5-c: Given a Volunteer, when they attempt to change their own role or publicly register as a Supervisor, then the request is unavailable or denied.
 - AUTH5-d: Given an administrator-invited account, when trusted administration assigns Supervisor, then the account can use Supervisor-only review decisions.
 - AUTH6-a: Given a user without the required desk role or family ownership, when bypassing the UI and calling a protected database function or querying a protected table, then the database rejects or filters the request.
+- AUTH7-a: Given a signed-in Supervisor, when a desk page renders or changes, then all Supervisor links are present in the initial navigation render.
+- AUTH7-b: Given a Volunteer, when a desk page renders or changes, then Supervisor links are absent from the initial navigation render.
+- AUTH8-a: Given signup email is rejected because the default provider's recipient allow-list or rate limit blocks it, when the form reports the error, then it explains the cause and the custom SMTP setup needed.
+- AUTH8-b: Given signup returns no provider error but no session, when the page reports confirmation status, then the user can request another confirmation and is told to check spam and contact the project administrator if no message arrives.
 
 ## 5. Edge cases
 - Duplicate emails, weak passwords rejected by Supabase, and email delivery/confirmation errors show a clear message without creating a Supervisor role.
@@ -53,6 +59,7 @@ Let people create Volunteer accounts that can register exactly one family per ac
 - A family can leave review status only once; subsequent decisions are rejected.
 - A self-registered account remains Volunteer even if the client submits arbitrary `role` metadata.
 - A Volunteer with no family has no countdown yet; a review or ineligible family is not presented as eligible to claim.
+- Supabase's built-in mailer may accept only organization member addresses and has a low project-wide rate limit; arbitrary-recipient delivery requires a configured custom SMTP provider or email hook.
 
 ## 6. Not included
 - Public Supervisor registration or self-service role changes.

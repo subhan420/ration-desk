@@ -12,11 +12,24 @@ export default function SignupPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [emailToConfirm, setEmailToConfirm] = useState("");
+  const [resending, setResending] = useState(false);
+
+  function explainEmailError(code: string | undefined, message: string) {
+    if (code === "email_address_not_authorized") {
+      return "Supabase's default email service only sends to authorized project team addresses. The project administrator needs to configure custom SMTP to send confirmation links to other addresses.";
+    }
+    if (code === "over_email_send_rate_limit" || code === "email_rate_limit_exceeded") {
+      return "Supabase's email sending limit has been reached. Wait before trying again, or ask the project administrator to configure custom SMTP and a suitable sending limit.";
+    }
+    return `Supabase could not create the account: ${message}`;
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setNotice("");
+    setEmailToConfirm("");
     if (password.length < 8) {
       setError("Use a password with at least 8 characters.");
       return;
@@ -36,7 +49,7 @@ export default function SignupPage() {
       });
 
       if (signupError) {
-        setError(`Supabase could not create the account: ${signupError.message}`);
+        setError(explainEmailError(signupError.code, signupError.message));
         return;
       }
       if (data.user?.identities?.length === 0) {
@@ -48,11 +61,31 @@ export default function SignupPage() {
         router.refresh();
         return;
       }
-      setNotice("Check your email for a confirmation link. Your account will have Volunteer access.");
+      setEmailToConfirm(email.trim());
+      setNotice("Supabase accepted the signup request, but that does not guarantee delivery. Check your inbox and spam folder. If no message arrives, the project administrator may need to configure custom SMTP. Your account will have Volunteer access.");
     } catch {
       setError("Could not connect to account registration. Please try again later.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resendConfirmation() {
+    if (!emailToConfirm) return;
+    setError("");
+    setNotice("");
+    setResending(true);
+    try {
+      const { error: resendError } = await createClient().auth.resend({ type: "signup", email: emailToConfirm });
+      if (resendError) {
+        setError(explainEmailError(resendError.code, resendError.message));
+      } else {
+        setNotice("Supabase accepted another confirmation request. Check your inbox and spam folder; delivery depends on the project's email provider.");
+      }
+    } catch {
+      setError("Could not request another confirmation email. Please try again later.");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -70,6 +103,7 @@ export default function SignupPage() {
           {error && <p className="notice notice-error" role="alert">{error}</p>}
           {notice && <p className="notice notice-success" role="status">{notice}</p>}
           <button className="submit-button" type="submit" disabled={busy}>{busy ? "Creating account…" : "Create Volunteer account"}</button>
+          {emailToConfirm && <button className="submit-button" type="button" onClick={resendConfirmation} disabled={resending}>{resending ? "Requesting…" : "Resend confirmation email"}</button>}
         </form>
         <p className="intro-copy"><a href="/login">Already have an account? Sign in</a></p>
       </section>
