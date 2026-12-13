@@ -158,4 +158,13 @@ describe("Feature 1: Families", () => {
     const restored = createRationDesk(first.getData());
     expect(restored.getFamily(validFamily.cnic)).toEqual({ ...validFamily, status: "eligible" });
   });
+
+  it("AUTH2-c: only a family awaiting review can be resolved", () => {
+    const desk = createRationDesk();
+    const reviewFamily = { ...validFamily, cnic: "42101-1234567-2", members: 1, income: 10000 };
+    desk.registerFamily(reviewFamily);
+    expect(desk.resolveFamilyReview(reviewFamily.cnic, "eligible")).toEqual({ ok: true, status: "eligible" });
+    expect(desk.getFamily(reviewFamily.cnic)?.status).toBe("eligible");
+    expect(desk.resolveFamilyReview(reviewFamily.cnic, "not_eligible")).toMatchObject({ ok: false });
+  });
 });

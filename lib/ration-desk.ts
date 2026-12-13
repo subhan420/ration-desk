@@ -39,12 +39,23 @@ export type MonthlyReport = {
   notServed: string[]; // CNICs of eligible families not served in this month, in the order they were registered
 };
 
+export function getRationPackageSize(members: number): "Small" | "Large" {
+  return members <= 4 ? "Small" : "Large";
+}
+
+export function getRationPackage(members: number): Record<Item, number> {
+  return getRationPackageSize(members) === "Small"
+    ? { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 }
+    : { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 };
+}
+
 /** All saved data. The page saves this (for example in localStorage) and gives it back next time. */
 export type DeskData = unknown;
 
 export type RationDesk = {
   registerFamily(input: FamilyInput): Result<{ status: Status }>;
   getFamily(cnic: string): Family | undefined;
+  resolveFamilyReview(cnic: string, status: "eligible" | "not_eligible"): Result<{ status: Status }>;
   addStock(item: string, quantity: number): Result;
   getStock(): Record<Item, number>;
   getLowStockItems(): Item[];
@@ -197,6 +208,15 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return family ? { ...family } : undefined;
     },
 
+    resolveFamilyReview(cnic, status) {
+      const family = state.families.find((entry) => entry.cnic === cnic);
+      if (!family) return failure("This family is not registered.");
+      if (family.status !== "review") return failure("This family is not awaiting review.");
+      if (status !== "eligible" && status !== "not_eligible") return failure("Choose Eligible or Not eligible.");
+      family.status = status;
+      return { ok: true, status };
+    },
+
     addStock(item, quantity) {
       if (!(ITEMS as readonly string[]).includes(item)) {
         return failure("Choose one of the five listed stock items.");
@@ -240,9 +260,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
         }
       }
 
-      const rationPackage: Record<Item, number> = family.members <= 4
-        ? { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 }
-        : { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 };
+      const rationPackage = getRationPackage(family.members);
       const shortage = ITEMS.filter((item) => state.stock[item] < rationPackage[item]);
       if (shortage.length > 0) {
         return failure(`Not enough stock for: ${shortage.join(", ")}.`);

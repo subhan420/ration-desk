@@ -1,17 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import {
-  AREAS,
-  createRationDesk,
-  maskCnic,
-  type Family,
-  type FamilyInput,
-  type RationDesk,
-  type Status,
-} from "@/lib/ration-desk";
-
-const STORAGE_KEY = "ration-desk-data";
+import { AREAS, maskCnic, type FamilyInput, type Status } from "@/lib/ration-desk";
+import { AppNavigation } from "@/components/app-navigation";
+import { getDeskRole, listFamilies, registerFamily, resolveFamilyReview } from "@/app/actions/desk";
+import type { DeskFamily, DeskRole } from "@/lib/desk-types";
 
 const statusLabels: Record<Status, string> = {
   eligible: "Eligible",
@@ -29,50 +22,75 @@ const emptyForm: FamilyInput = {
 };
 
 export default function Home() {
-  const [desk, setDesk] = useState<RationDesk>(() => createRationDesk());
-  const [families, setFamilies] = useState<Family[]>([]);
+  const [families, setFamilies] = useState<DeskFamily[]>([]);
+  const [role, setRole] = useState<DeskRole>("volunteer");
   const [form, setForm] = useState<FamilyInput>(emptyForm);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    let restored = createRationDesk();
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) restored = createRationDesk(JSON.parse(saved));
-    } catch {
-      setNotice({ kind: "error", text: "Saved data could not be read. Starting with an empty family list." });
-    }
-    setDesk(restored);
-    const savedData = restored.getData() as { families?: Family[] };
-    setFamilies(savedData.families ?? []);
-    setReady(true);
+    let active = true;
+    Promise.all([listFamilies(), getDeskRole()])
+      .then(([savedFamilies, savedRole]) => {
+        if (!active) return;
+        setFamilies(savedFamilies);
+        setRole(savedRole);
+        setReady(true);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not load desk data." });
+        setReady(true);
+      });
+    return () => { active = false; };
   }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(desk.getData()));
-    } catch {
-      setNotice({ kind: "error", text: "This browser could not save your data. It may not remain after refresh." });
-    }
-  }, [desk, families, ready]);
 
   function updateForm<K extends keyof FamilyInput>(key: K, value: FamilyInput[K]) {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = desk.registerFamily(form);
+    let result: Awaited<ReturnType<typeof registerFamily>>;
+    try {
+      result = await registerFamily(form);
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not save the family." });
+      return;
+    }
     if (!result.ok) {
       setNotice({ kind: "error", text: result.error });
       return;
     }
 
-    setFamilies((desk.getData() as { families: Family[] }).families);
+    try {
+      setFamilies(await listFamilies());
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Family saved, but the list could not refresh." });
+      return;
+    }
     setNotice({ kind: "success", text: `Family registered. Status: ${statusLabels[result.status]}.` });
     setForm(emptyForm);
+  }
+
+  async function handleReviewDecision(family: DeskFamily, status: "eligible" | "not_eligible") {
+    let result: Awaited<ReturnType<typeof resolveFamilyReview>>;
+    try {
+      result = await resolveFamilyReview(family.id, status);
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not update the review decision." });
+      return;
+    }
+    if (!result.ok) {
+      setNotice({ kind: "error", text: result.error });
+      return;
+    }
+    try {
+      setFamilies(await listFamilies());
+      setNotice({ kind: "success", text: `${family.name}'s status updated to ${statusLabels[status]}.` });
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Status updated, but the family list could not refresh." });
+    }
   }
 
   return (
@@ -82,12 +100,7 @@ export default function Home() {
           <span className="brand-mark" aria-hidden="true">R</span>
           <span>Ration Desk</span>
         </a>
-        <nav className="topbar-nav" aria-label="Main navigation">
-          <a className="nav-link nav-link-active" href="/">Families</a>
-          <a className="nav-link" href="/stock">Stock</a>
-          <a className="nav-link" href="/distribution">Distribution</a>
-          <a className="nav-link" href="/report">Monthly report</a>
-        </nav>
+        <AppNavigation active="families" />
       </header>
 
       <section className="intro" id="home">
@@ -229,7 +242,15 @@ export default function Home() {
                       </td>
                       <td>{family.area}</td>
                       <td>{family.members}</td>
-                      <td><span className={`status-pill status-${family.status}`}>{statusLabels[family.status]}</span></td>
+                      <td>
+                        <span className={`status-pill status-${family.status}`}>{statusLabels[family.status]}</span>
+                        {role === "supervisor" && family.status === "review" && (
+                          <div className="review-actions">
+                            <button type="button" onClick={() => handleReviewDecision(family, "eligible")}>Mark eligible</button>
+                            <button type="button" onClick={() => handleReviewDecision(family, "not_eligible")}>Not eligible</button>
+                          </div>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

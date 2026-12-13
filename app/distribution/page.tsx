@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { createRationDesk, ITEMS, maskCnic, type Family, type Item, type RationDesk } from "@/lib/ration-desk";
+import { ITEMS, maskCnic, type Item } from "@/lib/ration-desk";
+import { AppNavigation } from "@/components/app-navigation";
+import { distributeRation, getFamily, getLowStockItems, listInventory } from "@/app/actions/desk";
+import type { DeskFamily } from "@/lib/desk-types";
 
-const STORAGE_KEY = "ration-desk-data";
 const units: Record<Item, string> = { flour: "kg", rice: "kg", sugar: "kg", oil: "litres", daal: "kg" };
 
 function localDateValue() {
@@ -15,68 +17,69 @@ function localDateValue() {
 }
 
 export default function DistributionPage() {
-  const [desk, setDesk] = useState<RationDesk>(() => createRationDesk());
   const [cnic, setCnic] = useState("");
   const [date, setDate] = useState("");
   const [stock, setStock] = useState<Record<Item, number>>({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
   const [lowStockItems, setLowStockItems] = useState<Item[]>([]);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-  const [slip, setSlip] = useState<{ family: Family; date: string; slip: string; package: Record<Item, number> } | null>(null);
+  const [slip, setSlip] = useState<{ family: DeskFamily; date: string; slip: string; package: Record<Item, number>; packageSize: "Small" | "Large" } | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    let restored = createRationDesk();
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) restored = createRationDesk(JSON.parse(saved));
-    } catch {
-      setNotice({ kind: "error", text: "Saved data could not be read. Starting with the current desk data." });
-    }
-    setDesk(restored);
-    setStock(restored.getStock());
-    setLowStockItems(restored.getLowStockItems());
     setDate(localDateValue());
-    setReady(true);
+    let active = true;
+    Promise.all([listInventory(), getLowStockItems()]).then(([inventory, lowItems]) => {
+      if (!active) return;
+      setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
+      setLowStockItems(lowItems);
+      setReady(true);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not load desk data." });
+      setReady(true);
+    });
+    return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(desk.getData()));
-    } catch {
-      setNotice({ kind: "error", text: "This browser could not save your data. It may not remain after refresh." });
-    }
-  }, [desk, stock, ready]);
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const family = desk.getFamily(cnic);
-    const result = desk.distribute(cnic, date);
+    let family: DeskFamily | undefined;
+    let result: Awaited<ReturnType<typeof distributeRation>>;
+    try {
+      [family, result] = await Promise.all([getFamily(cnic), distributeRation(cnic, date)]);
+    } catch (error) {
+      setSlip(null);
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not process the distribution." });
+      return;
+    }
     if (!result.ok) {
       setSlip(null);
       setNotice({ kind: "error", text: result.error });
       return;
     }
 
-    if (!family) return;
-    setStock(desk.getStock());
-    setLowStockItems(desk.getLowStockItems());
-    setSlip({ family, date, slip: result.slip, package: result.package });
+    if (!family) {
+      setNotice({ kind: "error", text: "The family record could not be loaded after distribution." });
+      return;
+    }
+    try {
+      const [inventory, lowItems] = await Promise.all([listInventory(), getLowStockItems()]);
+      setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
+      setLowStockItems(lowItems);
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Ration was distributed, but inventory could not refresh." });
+    }
+    setSlip({ family, date, slip: result.slip, package: result.package, packageSize: result.packageSize });
     setNotice({ kind: "success", text: "Ration distributed successfully." });
   }
 
-  const packageSize = slip ? (slip.family.members <= 4 ? "Small" : "Large") : "";
+  const packageSize = slip?.packageSize ?? "";
 
   return (
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="Ration Desk home"><span className="brand-mark" aria-hidden="true">R</span><span>Ration Desk</span></a>
-        <nav className="topbar-nav" aria-label="Main navigation">
-          <a className="nav-link" href="/">Families</a>
-          <a className="nav-link" href="/stock">Stock</a>
-          <a className="nav-link nav-link-active" href="/distribution">Distribution</a>
-          <a className="nav-link" href="/report">Monthly report</a>
-        </nav>
+        <AppNavigation active="distribution" />
       </header>
 
       <section className="intro">

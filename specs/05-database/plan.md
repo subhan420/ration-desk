@@ -3,7 +3,7 @@
 - Spec: specs/05-database/spec.md
 
 ## 1. Approach
-Use Supabase Postgres as the shared source of truth. Normalize desk records, enforce constraints in the database, and use narrowly scoped RPCs for writes. Distribution runs in one transaction with row locks so stock deductions, history, and sequential slips succeed or fail together. Enable RLS and explicit privileges on every exposed table. Start with empty inventory and clear the old browser key without importing it. Authentication and role policies are specified in Feature 06.
+Use Supabase Postgres as the shared source of truth. Keep eligibility, validation, ration package, low-stock and report rules in the pure `lib/ration-desk.ts` contract. Put all Supabase access in server-only `lib/db.ts`, called through server actions. Use narrow SQL functions only for persistence, constraints and concurrency protection. Distribution writes stock deductions, history and the sequential slip in one transaction. Start with empty inventory and clear the old browser key without importing it. Authentication and role policies are specified in Feature 06.
 
 ## 2. Files
 | File | What it does |
@@ -20,7 +20,7 @@ Use Supabase Postgres as the shared source of truth. Normalize desk records, enf
 Use profiles, families, inventory, stock receipts, distribution records, ration item lines, and a desk-wide sequential slip counter. Constraints enforce unique CNICs, valid fields, nonnegative stock, and valid item/unit values. The migration seeds only five zero-quantity inventory rows and a zeroed slip counter.
 
 ## 4. Database operations
-`register_family` validates and stores a family; `add_stock` updates inventory and receipt history; `resolve_family_review` saves a supervisor decision; `distribute_ration` either returns a refusal or atomically records the slip/package and deducts stock. Monthly report queries aggregate persisted distributions and eligible unserved families.
+The server runs `registerFamily`, `addStock`, `distribute`, and `getMonthlyReport` from `lib/ration-desk.ts` before saving/loading records. SQL persistence functions write validated results; the distribution function locks rows and rejects stale snapshots so the server can re-run the pure rules before retrying. Feature 06 owns authorization for supervisor review decisions.
 
 ## 5. Test plan
 Verify schema constraints and zero-data migration (DB1, DB5, MIG1); atomic distribution and slip sequence under failure/concurrency (DB2); report month scoping and current eligible status (DB3); RLS for anonymous and authorized sessions (DB4, coordinated with Feature 06); and localStorage removal without upload (MIG1).

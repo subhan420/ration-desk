@@ -6,7 +6,7 @@ function csvCell(value: string | number) {
   return `"${String(value).replaceAll('"', '""')}"`;
 }
 
-export function buildMonthlyReportCsv(month: string, report: MonthlyReport, families: Family[]): string {
+export function buildMonthlyReportCsv(month: string, report: MonthlyReport, families: Pick<Family, "cnic" | "name" | "area">[]): string {
   const familiesByCnic = new Map(families.map((family) => [family.cnic, family]));
   const rows: (string | number)[][] = [
     ["Section", "Name", "Value", "Unit", "Details"],
