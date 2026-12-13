@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ITEMS, maskCnic, type Item } from "@/lib/ration-desk";
 import { AppNavigation } from "@/components/app-navigation";
-import { distributeRation, getDeskRole, getFamily, getLowStockItems, listInventory } from "@/app/actions/desk";
+import { useDeskRole } from "@/components/desk-role-provider";
+import { distributeRation, getFamily, getInventoryOverview } from "@/app/actions/desk";
 import type { DeskFamily } from "@/lib/desk-types";
 
 const units: Record<Item, string> = { flour: "kg", rice: "kg", sugar: "kg", oil: "litres", daal: "kg" };
@@ -19,6 +20,7 @@ function localDateValue() {
 
 export default function DistributionPage() {
   const router = useRouter();
+  const role = useDeskRole();
   const [cnic, setCnic] = useState("");
   const [date, setDate] = useState("");
   const [stock, setStock] = useState<Record<Item, number>>({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
@@ -29,10 +31,10 @@ export default function DistributionPage() {
 
   useEffect(() => {
     setDate(localDateValue());
+    if (role === "volunteer") { router.replace("/"); return; }
+    if (role !== "supervisor") return;
     let active = true;
-    getDeskRole().then(async (role) => {
-      if (role !== "supervisor") { router.replace("/"); return; }
-      const [inventory, lowItems] = await Promise.all([listInventory(), getLowStockItems()]);
+    getInventoryOverview().then(({ inventory, lowStockItems: lowItems }) => {
       if (!active) return;
       setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
       setLowStockItems(lowItems);
@@ -43,7 +45,7 @@ export default function DistributionPage() {
       setReady(true);
     });
     return () => { active = false; };
-  }, [router]);
+  }, [role, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,7 +69,7 @@ export default function DistributionPage() {
       return;
     }
     try {
-      const [inventory, lowItems] = await Promise.all([listInventory(), getLowStockItems()]);
+      const { inventory, lowStockItems: lowItems } = await getInventoryOverview();
       setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
       setLowStockItems(lowItems);
     } catch (error) {
