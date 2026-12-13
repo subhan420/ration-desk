@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { ITEMS, maskCnic, type Item } from "@/lib/ration-desk";
 import { AppNavigation } from "@/components/app-navigation";
-import { distributeRation, getFamily, getLowStockItems, listInventory } from "@/app/actions/desk";
+import { distributeRation, getDeskRole, getFamily, getLowStockItems, listInventory } from "@/app/actions/desk";
 import type { DeskFamily } from "@/lib/desk-types";
 
 const units: Record<Item, string> = { flour: "kg", rice: "kg", sugar: "kg", oil: "litres", daal: "kg" };
@@ -17,6 +18,7 @@ function localDateValue() {
 }
 
 export default function DistributionPage() {
+  const router = useRouter();
   const [cnic, setCnic] = useState("");
   const [date, setDate] = useState("");
   const [stock, setStock] = useState<Record<Item, number>>({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
@@ -28,7 +30,9 @@ export default function DistributionPage() {
   useEffect(() => {
     setDate(localDateValue());
     let active = true;
-    Promise.all([listInventory(), getLowStockItems()]).then(([inventory, lowItems]) => {
+    getDeskRole().then(async (role) => {
+      if (role !== "supervisor") { router.replace("/"); return; }
+      const [inventory, lowItems] = await Promise.all([listInventory(), getLowStockItems()]);
       if (!active) return;
       setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
       setLowStockItems(lowItems);
@@ -39,7 +43,7 @@ export default function DistributionPage() {
       setReady(true);
     });
     return () => { active = false; };
-  }, []);
+  }, [router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

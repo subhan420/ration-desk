@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AREAS, ITEMS, maskCnic, type Area, type Item, type MonthlyReport } from "@/lib/ration-desk";
 import { AppNavigation } from "@/components/app-navigation";
-import { loadMonthlyReport } from "@/app/actions/desk";
+import { getDeskRole, loadMonthlyReport } from "@/app/actions/desk";
 import type { ReportFamily } from "@/lib/desk-types";
 import { buildMonthlyReportCsv } from "@/lib/monthly-report-csv";
 
@@ -21,18 +22,30 @@ function localMonthValue() {
 }
 
 export default function MonthlyReportPage() {
+  const router = useRouter();
   const [report, setReport] = useState<MonthlyReport>(emptyReport);
   const [families, setFamilies] = useState<ReportFamily[]>([]);
   const [month, setMonth] = useState("");
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
+  const [supervisor, setSupervisor] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    getDeskRole().then((role) => {
+      if (!active) return;
+      if (role !== "supervisor") router.replace("/");
+      else setSupervisor(true);
+    }).catch((loadError: unknown) => { if (active) setError(loadError instanceof Error ? loadError.message : "Could not verify access."); });
+    return () => { active = false; };
+  }, [router]);
 
   useEffect(() => {
     setMonth(localMonthValue());
   }, []);
 
   useEffect(() => {
-    if (!month) return;
+    if (!month || !supervisor) return;
     let active = true;
     setReady(false);
     setError("");
@@ -47,7 +60,7 @@ export default function MonthlyReportPage() {
       setReady(true);
     });
     return () => { active = false; };
-  }, [month]);
+  }, [month, supervisor]);
 
   const familiesByCnic = useMemo(() => new Map(families.map((family) => [family.cnic, family])), [families]);
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { ITEMS, createRationDesk, getRationPackageSize, type DeskData, type FamilyInput, type Item, type MonthlyReport, type Status } from "./ration-desk";
+import { ITEMS, createRationDesk, getDaysUntilNextRation, getRationPackageSize, type DeskData, type FamilyInput, type Item, type MonthlyReport, type Status } from "./ration-desk";
 import type { DeskFamily, DeskRole, InventoryRow, ReportFamily } from "./desk-types";
 import { createClient } from "./supabase/server";
 
@@ -20,6 +20,18 @@ type DatabaseRationRow = {
 };
 
 const failed = (error: string) => ({ ok: false as const, error });
+
+function karachiToday(): string {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date());
+  const part = (type: string) => parts.find((entry) => entry.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+async function requireSupervisor() {
+  if (await getDeskRole() !== "supervisor") throw new Error("This feature is available to Supervisors only.");
+}
 
 async function loadSnapshot(): Promise<DeskSnapshot> {
   const supabase = await createClient();
@@ -62,16 +74,43 @@ export async function getDeskRole(): Promise<DeskRole> {
 }
 
 export async function listFamilies(): Promise<DeskFamily[]> {
-  return (await loadSnapshot()).families;
+  const { data, error } = await (await createClient()).from("families")
+    .select("id,name,cnic,phone,area,members,income,status,created_at").order("created_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []) as DeskFamily[];
+}
+
+export async function getOwnFamilyOverview(): Promise<{
+  family: DeskFamily | null;
+  lastDistributionDate: string | null;
+  daysUntilNextRation: number | null;
+}> {
+  if (await getDeskRole() !== "volunteer") throw new Error("This family view is for Volunteers only.");
+  const supabase = await createClient();
+  const { data: family, error: familyError } = await supabase.from("families")
+    .select("id,name,cnic,phone,area,members,income,status,created_at").maybeSingle();
+  if (familyError) throw new Error(familyError.message);
+  if (!family) return { family: null, lastDistributionDate: null, daysUntilNextRation: null };
+  const { data: latest, error: rationError } = await supabase.from("ration_distributions")
+    .select("distributed_on").eq("family_id", family.id).order("distributed_on", { ascending: false }).limit(1).maybeSingle();
+  if (rationError) throw new Error(rationError.message);
+  const lastDistributionDate = latest?.distributed_on ?? null;
+  return {
+    family: family as DeskFamily,
+    lastDistributionDate,
+    daysUntilNextRation: getDaysUntilNextRation(lastDistributionDate, karachiToday()),
+  };
 }
 
 export async function getFamily(cnic: string): Promise<DeskFamily | undefined> {
+  await requireSupervisor();
   return (await loadSnapshot()).families.find((family) => family.cnic === cnic);
 }
 
 export async function registerFamily(input: FamilyInput): Promise<{ ok: true; status: Status } | { ok: false; error: string }> {
-  const snapshot = await loadSnapshot();
-  const domain = createRationDesk(snapshot.deskData);
+  const role = await getDeskRole();
+  const snapshot = role === "supervisor" ? await loadSnapshot() : null;
+  const domain = createRationDesk(snapshot?.deskData);
   const decision = domain.registerFamily(input);
   if (!decision.ok) return decision;
 
@@ -90,6 +129,7 @@ export async function registerFamily(input: FamilyInput): Promise<{ ok: true; st
 }
 
 export async function resolveFamilyReview(id: string, status: "eligible" | "not_eligible") {
+  await requireSupervisor();
   const snapshot = await loadSnapshot();
   const family = snapshot.families.find((entry) => entry.id === id);
   if (!family) return failed("This family could not be found.");
@@ -101,14 +141,17 @@ export async function resolveFamilyReview(id: string, status: "eligible" | "not_
 }
 
 export async function listInventory(): Promise<InventoryRow[]> {
+  await requireSupervisor();
   return (await loadSnapshot()).inventory;
 }
 
 export async function getLowStockItems(): Promise<Item[]> {
+  await requireSupervisor();
   return createRationDesk((await loadSnapshot()).deskData).getLowStockItems();
 }
 
 export async function addStock(item: Item, quantity: number) {
+  await requireSupervisor();
   const snapshot = await loadSnapshot();
   const decision = createRationDesk(snapshot.deskData).addStock(item, quantity);
   if (!decision.ok) return decision;
@@ -117,6 +160,7 @@ export async function addStock(item: Item, quantity: number) {
 }
 
 export async function distributeRation(cnic: string, date: string) {
+  await requireSupervisor();
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const snapshot = await loadSnapshot();
     const domain = createRationDesk(snapshot.deskData);
@@ -144,6 +188,7 @@ export async function distributeRation(cnic: string, date: string) {
 }
 
 export async function loadMonthlyReport(month: string): Promise<{ report: MonthlyReport; notServedFamilies: ReportFamily[] }> {
+  await requireSupervisor();
   const snapshot = await loadSnapshot();
   const domain = createRationDesk(snapshot.deskData);
   const report = domain.getMonthlyReport(month);

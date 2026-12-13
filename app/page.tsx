@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AREAS, maskCnic, type FamilyInput, type Status } from "@/lib/ration-desk";
 import { AppNavigation } from "@/components/app-navigation";
-import { getDeskRole, listFamilies, registerFamily, resolveFamilyReview } from "@/app/actions/desk";
+import { getDeskRole, getOwnFamilyOverview, listFamilies, registerFamily, resolveFamilyReview } from "@/app/actions/desk";
 import type { DeskFamily, DeskRole } from "@/lib/desk-types";
 
 const statusLabels: Record<Status, string> = {
@@ -23,17 +23,25 @@ const emptyForm: FamilyInput = {
 
 export default function Home() {
   const [families, setFamilies] = useState<DeskFamily[]>([]);
-  const [role, setRole] = useState<DeskRole>("volunteer");
+  const [role, setRole] = useState<DeskRole | null>(null);
+  const [daysUntilNextRation, setDaysUntilNextRation] = useState<number | null>(null);
+  const [lastDistributionDate, setLastDistributionDate] = useState<string | null>(null);
   const [form, setForm] = useState<FamilyInput>(emptyForm);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let active = true;
-    Promise.all([listFamilies(), getDeskRole()])
-      .then(([savedFamilies, savedRole]) => {
+    Promise.all([getDeskRole(), listFamilies()])
+      .then(async ([savedRole, savedFamilies]) => {
         if (!active) return;
-        setFamilies(savedFamilies);
+        if (savedRole === "volunteer") {
+          const overview = await getOwnFamilyOverview();
+          if (!active) return;
+          setFamilies(overview.family ? [overview.family] : []);
+          setDaysUntilNextRation(overview.daysUntilNextRation);
+          setLastDistributionDate(overview.lastDistributionDate);
+        } else setFamilies(savedFamilies);
         setRole(savedRole);
         setReady(true);
       })
@@ -107,7 +115,7 @@ export default function Home() {
         <div>
           <p className="eyebrow">FAMILY SERVICES</p>
           <h1>Families</h1>
-          <p className="intro-copy">Register a household and check its monthly ration eligibility.</p>
+          <p className="intro-copy">{role === "volunteer" ? "Register your household and check its ration status." : "Register households and check their monthly ration eligibility."}</p>
         </div>
         <div className="record-count" aria-live="polite">
           <span className="record-count-value">{families.length}</span>
@@ -116,6 +124,24 @@ export default function Home() {
       </section>
 
       <div className="content-grid">
+        {role === "volunteer" && families.length > 0 ? (
+          <section className="panel form-panel" aria-labelledby="volunteer-family-title">
+            <div className="panel-heading"><div><p className="eyebrow">YOUR HOUSEHOLD</p><h2 id="volunteer-family-title">Family registered</h2></div><span className="step-badge">01</span></div>
+            <p className="family-name">{families[0].name}</p>
+            <p className="masked-cnic">{maskCnic(families[0].cnic)}</p>
+            <p><span className={`status-pill status-${families[0].status}`}>{statusLabels[families[0].status]}</span></p>
+            <div className="notice" role="status">
+              {families[0].status !== "eligible"
+                ? families[0].status === "review" ? "A Supervisor must review this family before ration can be requested." : "This family is not currently eligible for ration."
+                : daysUntilNextRation === null
+                  ? "No previous ration distribution is recorded. A Supervisor manages ration distribution."
+                  : daysUntilNextRation > 0
+                    ? `${daysUntilNextRation} ${daysUntilNextRation === 1 ? "day" : "days"} left until the next ration can be requested. (Last distribution: ${lastDistributionDate})`
+                    : "Ready to request ration. A Supervisor manages ration distribution."}
+            </div>
+            <p className="privacy-note">Your Volunteer account can register one family.</p>
+          </section>
+        ) : (
         <section className="panel form-panel" aria-labelledby="register-title">
           <div className="panel-heading">
             <div>
@@ -205,12 +231,13 @@ export default function Home() {
               </div>
             )}
 
-            <button className="submit-button" type="submit" disabled={!ready}>
+            <button className="submit-button" type="submit" disabled={!ready || role === null || (role === "volunteer" && families.length > 0)}>
               Register family <span aria-hidden="true">→</span>
             </button>
             <p className="privacy-note"><span aria-hidden="true">▣</span> CNICs are masked in the family register.</p>
           </form>
         </section>
+        )}
 
         <section className="panel list-panel" aria-labelledby="families-title">
           <div className="panel-heading list-heading">
