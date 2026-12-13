@@ -4,7 +4,7 @@ import { getSupabaseConfig } from "./lib/supabase/config";
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isPublicRoute = pathname === "/login" || pathname === "/setup" || pathname.startsWith("/auth/");
+  const isPublicRoute = pathname === "/login" || pathname === "/signup" || pathname === "/setup" || pathname.startsWith("/auth/");
   const config = getSupabaseConfig();
 
   if (!config) {
@@ -35,7 +35,7 @@ export async function proxy(request: NextRequest) {
     loginUrl.searchParams.set("next", pathname);
     return redirectWithRefreshedSession(loginUrl, response);
   }
-  if (hasSession && pathname === "/login") return redirectWithRefreshedSession(new URL("/", request.url), response);
+  if (hasSession && (pathname === "/login" || pathname === "/signup")) return redirectWithRefreshedSession(new URL("/", request.url), response);
   return response;
 }
 
