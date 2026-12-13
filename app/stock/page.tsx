@@ -1,54 +1,60 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { createRationDesk, ITEMS, type Item, type RationDesk } from "@/lib/ration-desk";
+import { ITEMS, getRationPackage, type Item } from "@/lib/ration-desk";
+import { AppNavigation } from "@/components/app-navigation";
+import { addStock, getLowStockItems, listInventory } from "@/app/actions/desk";
 
-const STORAGE_KEY = "ration-desk-data";
 const units: Record<Item, string> = { flour: "kg", rice: "kg", sugar: "kg", oil: "litres", daal: "kg" };
 const packages: Array<{ name: string; members: string; amounts: Record<Item, number> }> = [
-  { name: "Small", members: "1–4 members", amounts: { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 } },
-  { name: "Large", members: "5+ members", amounts: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 } },
+  { name: "Small", members: "1–4 members", amounts: getRationPackage(4) },
+  { name: "Large", members: "5+ members", amounts: getRationPackage(5) },
 ];
 
 export default function StockPage() {
-  const [desk, setDesk] = useState<RationDesk>(() => createRationDesk());
   const [stock, setStock] = useState<Record<Item, number>>({ flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 });
+  const [lowStockItems, setLowStockItems] = useState<Item[]>([]);
   const [item, setItem] = useState<Item>("flour");
   const [quantity, setQuantity] = useState("");
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [ready, setReady] = useState(false);
-  const lowStockItems = desk.getLowStockItems();
 
   useEffect(() => {
-    let restored = createRationDesk();
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) restored = createRationDesk(JSON.parse(saved));
-    } catch {
-      setNotice({ kind: "error", text: "Saved data could not be read. Starting with the current stock." });
-    }
-    setDesk(restored);
-    setStock(restored.getStock());
-    setReady(true);
+    let active = true;
+    Promise.all([listInventory(), getLowStockItems()]).then(([inventory, lowItems]) => {
+      if (!active) return;
+      setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
+      setLowStockItems(lowItems);
+      setReady(true);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not load inventory." });
+      setReady(true);
+    });
+    return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    if (!ready) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(desk.getData()));
-    } catch {
-      setNotice({ kind: "error", text: "This browser could not save your data. It may not remain after refresh." });
-    }
-  }, [desk, stock, ready]);
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const result = desk.addStock(item, Number(quantity));
+    let result: Awaited<ReturnType<typeof addStock>>;
+    try {
+      result = await addStock(item, Number(quantity));
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Could not add stock." });
+      return;
+    }
     if (!result.ok) {
       setNotice({ kind: "error", text: result.error });
       return;
     }
-    setStock(desk.getStock());
+    try {
+      const [inventory, lowItems] = await Promise.all([listInventory(), getLowStockItems()]);
+      setStock(Object.fromEntries(inventory.map((entry) => [entry.item, entry.quantity])) as Record<Item, number>);
+      setLowStockItems(lowItems);
+    } catch (error) {
+      setNotice({ kind: "error", text: error instanceof Error ? error.message : "Stock was added, but inventory could not refresh." });
+      return;
+    }
     setQuantity("");
     setNotice({ kind: "success", text: `Added stock for ${item}.` });
   }
@@ -60,12 +66,7 @@ export default function StockPage() {
           <span className="brand-mark" aria-hidden="true">R</span>
           <span>Ration Desk</span>
         </a>
-        <nav className="topbar-nav" aria-label="Main navigation">
-          <a className="nav-link" href="/">Families</a>
-          <a className="nav-link nav-link-active" href="/stock">Stock</a>
-          <a className="nav-link" href="/distribution">Distribution</a>
-          <a className="nav-link" href="/report">Monthly report</a>
-        </nav>
+        <AppNavigation active="stock" />
       </header>
 
       <section className="intro">

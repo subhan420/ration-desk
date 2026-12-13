@@ -9,6 +9,10 @@ specs/
     plan.md    HOW we build it (files, data, functions, tests)
     tasks.md   Small steps in order, each with a check
   02-stock/
+  03-distribution/
+  04-monthly-report/
+  05-database/
+  06-authentication-authorization/
   ...
 ```
 

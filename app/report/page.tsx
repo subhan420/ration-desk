@@ -1,57 +1,58 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AREAS, createRationDesk, ITEMS, maskCnic, type Area, type Family, type Item } from "@/lib/ration-desk";
+import { AREAS, ITEMS, maskCnic, type Area, type Item, type MonthlyReport } from "@/lib/ration-desk";
+import { AppNavigation } from "@/components/app-navigation";
+import { loadMonthlyReport } from "@/app/actions/desk";
+import type { ReportFamily } from "@/lib/desk-types";
+import { buildMonthlyReportCsv } from "@/lib/monthly-report-csv";
 
-const STORAGE_KEY = "ration-desk-data";
 const units: Record<Item, string> = { flour: "kg", rice: "kg", sugar: "kg", oil: "litres", daal: "kg" };
+const emptyReport: MonthlyReport = {
+  familiesServed: 0,
+  byArea: { "Naya Nazimabad": 0, Orangi: 0, Korangi: 0, Lyari: 0, Malir: 0 },
+  stockUsed: { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 },
+  notServed: [],
+};
 
 function localMonthValue() {
   const today = new Date();
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function csvCell(value: string | number) {
-  return `"${String(value).replaceAll('"', '""')}"`;
-}
-
 export default function MonthlyReportPage() {
-  const [desk, setDesk] = useState(() => createRationDesk());
-  const [families, setFamilies] = useState<Family[]>([]);
+  const [report, setReport] = useState<MonthlyReport>(emptyReport);
+  const [families, setFamilies] = useState<ReportFamily[]>([]);
   const [month, setMonth] = useState("");
   const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    let restored = createRationDesk();
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEY);
-      if (saved) restored = createRationDesk(JSON.parse(saved));
-    } catch {
-      // Fall back to an empty desk when saved data cannot be read.
-    }
-    setDesk(restored);
-    const data = restored.getData() as { families?: Family[] };
-    setFamilies(data.families ?? []);
     setMonth(localMonthValue());
-    setReady(true);
   }, []);
 
-  const report = useMemo(() => desk.getMonthlyReport(month), [desk, month]);
+  useEffect(() => {
+    if (!month) return;
+    let active = true;
+    setReady(false);
+    setError("");
+    loadMonthlyReport(month).then(({ report: nextReport, notServedFamilies }) => {
+      if (!active) return;
+      setReport(nextReport);
+      setFamilies(notServedFamilies);
+      setReady(true);
+    }).catch((loadError: unknown) => {
+      if (!active) return;
+      setError(loadError instanceof Error ? loadError.message : "Could not load the monthly report.");
+      setReady(true);
+    });
+    return () => { active = false; };
+  }, [month]);
+
   const familiesByCnic = useMemo(() => new Map(families.map((family) => [family.cnic, family])), [families]);
 
   function downloadCsv() {
-    const rows: (string | number)[][] = [
-      ["Section", "Name", "Value", "Unit", "Details"],
-      ["Summary", "Month", month, "", ""],
-      ["Summary", "Successful distributions", report.familiesServed, "", ""],
-      ...AREAS.map((area) => ["Distributions by area", area, report.byArea[area], "families", ""]),
-      ...ITEMS.map((item) => ["Items used", item, report.stockUsed[item], units[item], ""]),
-      ...report.notServed.map((cnic) => {
-        const family = familiesByCnic.get(cnic);
-        return ["Eligible, not served", family?.name ?? "Registered family", maskCnic(cnic), "", family?.area ?? ""];
-      }),
-    ];
-    const csv = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    const csv = buildMonthlyReportCsv(month, report, families);
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -67,12 +68,7 @@ export default function MonthlyReportPage() {
     <main className="app-shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="Ration Desk home"><span className="brand-mark" aria-hidden="true">R</span><span>Ration Desk</span></a>
-        <nav className="topbar-nav" aria-label="Main navigation">
-          <a className="nav-link" href="/">Families</a>
-          <a className="nav-link" href="/stock">Stock</a>
-          <a className="nav-link" href="/distribution">Distribution</a>
-          <a className="nav-link nav-link-active" href="/report">Monthly report</a>
-        </nav>
+        <AppNavigation active="report" />
       </header>
 
       <section className="intro report-intro">
@@ -91,6 +87,7 @@ export default function MonthlyReportPage() {
         <p className="eyebrow">SERVICE TOTAL</p>
         <div className="report-total">{report.familiesServed}</div>
         <p>{report.familiesServed === 1 ? "successful ration distribution" : "successful ration distributions"}</p>
+        {error && <p className="notice notice-error" role="alert">{error}</p>}
         <button className="submit-button report-download" type="button" onClick={downloadCsv} disabled={!ready || !month}>
           Download CSV <span aria-hidden="true">↓</span>
         </button>
