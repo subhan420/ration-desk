@@ -35,8 +35,12 @@ export default function SignupPage() {
         options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       });
 
-      if (signupError || data.user?.identities?.length === 0) {
-        setError("Could not create the account. Check your details or sign in if you already have an account.");
+      if (signupError) {
+        setError(`Supabase could not create the account: ${signupError.message}`);
+        return;
+      }
+      if (data.user?.identities?.length === 0) {
+        setError("An account may already exist with this email. Sign in or use a different email address.");
         return;
       }
       if (data.session) {
